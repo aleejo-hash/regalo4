@@ -50,9 +50,9 @@
     <div class="pill">
       <span id="seasonBadge">Primavera</span>
       <span style="opacity:.45">·</span>
-      <span id="phaseBadge">Noche</span>
+      <span id="phaseBadge">Atardecer</span>
       <span style="opacity:.45">·</span>
-      <span id="timerBadge">01:00</span>
+      <span id="timerBadge">00:10</span>
     </div>
     <button id="soundBtn" type="button">🔊</button>
   </div>
@@ -108,13 +108,13 @@
       const meteorBanner = document.getElementById("meteorBanner");
 
       const SEASON_DURATION = 120, DAY_DURATION = 60, CYCLE_DURATION = 120;
-      const DOME_RADIUS = 48, GROUND_Y = 0;
+      const DOME_RADIUS = 48;
 
       const SEASONS = [
-        { name: "Primavera", accent: "#f472b6", accent2: "#fbcfe8", panel: "rgba(33,14,29,0.8)", border: "rgba(249,168,212,0.38)", grass: 0x4b8f56, rib: 0xffd6e7, skyNight: 0x0b0718, skyDay: 0x6ea8d6, skySunset: 0xf472b6, cloudDay: 0xfff5f9, cloudNight: 0x2a2342, cloudSunset: 0xfed7aa, moonGlow: 0xdbeafe },
-        { name: "Verano", accent: "#38bdf8", accent2: "#fde68a", panel: "rgba(10,26,38,0.8)", border: "rgba(125,211,252,0.38)", grass: 0x3a7d44, rib: 0xbae6fd, skyNight: 0x060c1d, skyDay: 0x3b8fd1, skySunset: 0xf97316, cloudDay: 0xf8fafc, cloudNight: 0x1d2d4a, cloudSunset: 0xfde68a, moonGlow: 0xbae6fd },
-        { name: "Otoño", accent: "#fb923c", accent2: "#fde68a", panel: "rgba(36,17,11,0.82)", border: "rgba(253,186,116,0.38)", grass: 0x8a6035, rib: 0xfed7aa, skyNight: 0x140814, skyDay: 0xc28a6b, skySunset: 0xea580c, cloudDay: 0xffedd5, cloudNight: 0x382034, cloudSunset: 0xfdba74, moonGlow: 0xfde68a },
-        { name: "Invierno", accent: "#93c5fd", accent2: "#e0f2fe", panel: "rgba(11,20,38,0.82)", border: "rgba(186,230,253,0.38)", grass: 0xd0e0eb, rib: 0xe0f2fe, skyNight: 0x050a18, skyDay: 0x8fb2d4, skySunset: 0xc084fc, cloudDay: 0xf1f5f9, cloudNight: 0x223354, cloudSunset: 0xfbcfe8, moonGlow: 0xe0f2fe }
+        { name: "Primavera", accent: "#f472b6", accent2: "#fbcfe8", panel: "rgba(33,14,29,0.8)", border: "rgba(249,168,212,0.38)", grass: 0x4b8f56, water: 0x3fa7d6, rib: 0xffd6e7, skyNight: 0x0b0718, skyDay: 0x6ea8d6, skySunset: 0xf472b6, cloudDay: 0xfff5f9, cloudNight: 0x2a2342, cloudSunset: 0xfed7aa, moonGlow: 0xdbeafe },
+        { name: "Verano", accent: "#38bdf8", accent2: "#fde68a", panel: "rgba(10,26,38,0.8)", border: "rgba(125,211,252,0.38)", grass: 0x3a7d44, water: 0x2ec4b6, rib: 0xbae6fd, skyNight: 0x060c1d, skyDay: 0x3b8fd1, skySunset: 0xf97316, cloudDay: 0xf8fafc, cloudNight: 0x1d2d4a, cloudSunset: 0xfde68a, moonGlow: 0xbae6fd },
+        { name: "Otoño", accent: "#fb923c", accent2: "#fde68a", panel: "rgba(36,17,11,0.82)", border: "rgba(253,186,116,0.38)", grass: 0x8a6035, water: 0x5c7a89, rib: 0xfed7aa, skyNight: 0x140814, skyDay: 0xc28a6b, skySunset: 0xea580c, cloudDay: 0xffedd5, cloudNight: 0x382034, cloudSunset: 0xfdba74, moonGlow: 0xfde68a },
+        { name: "Invierno", accent: "#93c5fd", accent2: "#e0f2fe", panel: "rgba(11,20,38,0.82)", border: "rgba(186,230,253,0.38)", grass: 0xd0e0eb, water: 0x74a8c9, rib: 0xe0f2fe, skyNight: 0x050a18, skyDay: 0x8fb2d4, skySunset: 0xc084fc, cloudDay: 0xf1f5f9, cloudNight: 0x223354, cloudSunset: 0xfbcfe8, moonGlow: 0xe0f2fe }
       ];
 
       const SPECIAL_STARS = [
@@ -157,24 +157,13 @@
         const c = document.createElement("canvas"); c.width = 256; c.height = 256;
         const g = c.getContext("2d");
         const grad = g.createRadialGradient(96, 92, 14, 128, 128, 126);
-        grad.addColorStop(0, "#ffffff");
-        grad.addColorStop(0.65, "#e6eef8");
-        grad.addColorStop(1, "#b8c7dc");
-        g.fillStyle = grad;
-        g.fillRect(0, 0, 256, 256);
-
-        const craters = [
-          [72, 84, 22, 0.14], [156, 70, 14, 0.12], [174, 148, 28, 0.15],
-          [110, 166, 19, 0.11], [62, 152, 12, 0.1], [130, 115, 9, 0.09],
-          [202, 108, 11, 0.1]
-        ];
+        grad.addColorStop(0, "#ffffff"); grad.addColorStop(0.65, "#e6eef8"); grad.addColorStop(1, "#b8c7dc");
+        g.fillStyle = grad; g.fillRect(0, 0, 256, 256);
+        const craters = [[72,84,22,0.14],[156,70,14,0.12],[174,148,28,0.15],[110,166,19,0.11],[62,152,12,0.1],[130,115,9,0.09],[202,108,11,0.1]];
         for (const [x, y, r, alpha] of craters) {
           const cg = g.createRadialGradient(x - r * 0.2, y - r * 0.2, r * 0.1, x, y, r);
-          cg.addColorStop(0, `rgba(110, 126, 152, ${alpha})`);
-          cg.addColorStop(0.75, `rgba(148, 163, 184, ${alpha * 0.55})`);
-          cg.addColorStop(1, "rgba(255, 255, 255, 0)");
-          g.fillStyle = cg;
-          g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+          cg.addColorStop(0, `rgba(110, 126, 152, ${alpha})`); cg.addColorStop(0.75, `rgba(148, 163, 184, ${alpha * 0.55})`); cg.addColorStop(1, "rgba(255, 255, 255, 0)");
+          g.fillStyle = cg; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
         }
         return new THREE.CanvasTexture(c);
       }
@@ -199,14 +188,65 @@
       sunLight.position.set(22, 38, 18);
       scene.add(sunLight);
 
-      // Base plana de césped + domo
-      const terrainGeo = new THREE.CircleGeometry(DOME_RADIUS + 1.5, 96);
-      terrainGeo.rotateX(-Math.PI / 2);
-      const terrainMat = new THREE.MeshStandardMaterial({ color: SEASONS[0].grass, roughness: 0.92 });
-      const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
-      terrainMesh.position.y = GROUND_Y;
-      scene.add(terrainMesh);
+      // ============================================================
+      // DIVISIÓN ESTRICTA DEL TERRENO: "agua" vs "tierra"
+      // ============================================================
+      const WATER_LEVEL = -0.35;
+      const LAKE_CENTER = { x: -12, z: -8 };
+      const LAKE_RADIUS = 11.5;
 
+      function getZone(x, z) {
+        const distToLake = Math.hypot(x - LAKE_CENTER.x, z - LAKE_CENTER.z);
+        return distToLake < LAKE_RADIUS ? "agua" : "tierra";
+      }
+
+      function getLandHeight(x, z) {
+        const distFromCenter = Math.hypot(x, z);
+        // Colinas suaves e irregulares en tierra
+        const hills =
+          Math.sin(x * 0.07) * Math.cos(z * 0.07) * 0.75 +
+          Math.sin(x * 0.14 + 1.2) * Math.sin(z * 0.12) * 0.35 +
+          Math.pow(Math.max(0, (distFromCenter - 26) / 22), 1.4) * 3.8;
+
+        // Excavación suave únicamente en la cuenca del lago
+        const distToLake = Math.hypot(x - LAKE_CENTER.x, z - LAKE_CENTER.z);
+        const shoreBlend = smoothstep(LAKE_RADIUS - 3.5, LAKE_RADIUS + 3.2, distToLake);
+        const lakeBedDepth = -1.9;
+
+        return lakeBedDepth * (1 - shoreBlend) + (hills + 0.15) * shoreBlend;
+      }
+
+      // 1) Malla TIERRA (colinas + cuenca del lago)
+      const landGeo = new THREE.CircleGeometry(DOME_RADIUS + 1.5, 112);
+      landGeo.rotateX(-Math.PI / 2);
+      const lPos = landGeo.attributes.position;
+      for (let i = 0; i < lPos.count; i++) {
+        const vx = lPos.getX(i);
+        const vz = lPos.getZ(i);
+        lPos.setY(i, getLandHeight(vx, vz));
+      }
+      landGeo.computeVertexNormals();
+      const landMat = new THREE.MeshStandardMaterial({ color: SEASONS[0].grass, roughness: 0.92 });
+      const landMesh = new THREE.Mesh(landGeo, landMat);
+      landMesh.name = "tierra";
+      scene.add(landMesh);
+
+      // 2) Malla AGUA (únicamente el disco del lago, separada de tierra)
+      const waterGeo = new THREE.CircleGeometry(LAKE_RADIUS + 1.2, 64);
+      waterGeo.rotateX(-Math.PI / 2);
+      const waterMat = new THREE.MeshStandardMaterial({
+        color: SEASONS[0].water,
+        roughness: 0.14,
+        metalness: 0.45,
+        transparent: true,
+        opacity: 0.86
+      });
+      const waterMesh = new THREE.Mesh(waterGeo, waterMat);
+      waterMesh.name = "agua";
+      waterMesh.position.set(LAKE_CENTER.x, WATER_LEVEL, LAKE_CENTER.z);
+      scene.add(waterMesh);
+
+      // Domo
       const domeGeo = new THREE.SphereGeometry(DOME_RADIUS + 0.5, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2);
       const domeMat = new THREE.LineBasicMaterial({ color: SEASONS[0].rib, transparent: true, opacity: 0.22 });
       scene.add(new THREE.LineSegments(new THREE.WireframeGeometry(domeGeo), domeMat));
@@ -226,13 +266,8 @@
       // Luna
       const moonGroup = new THREE.Group();
       const moonMat = new THREE.MeshStandardMaterial({
-        map: moonTex,
-        color: 0xeef4ff,
-        emissive: 0x93c5fd,
-        emissiveIntensity: 0.45,
-        roughness: 0.88,
-        metalness: 0.04,
-        fog: false
+        map: moonTex, color: 0xeef4ff, emissive: 0x93c5fd, emissiveIntensity: 0.45,
+        roughness: 0.88, metalness: 0.04, fog: false
       });
       const moonMesh = new THREE.Mesh(new THREE.SphereGeometry(4.6, 28, 28), moonMat);
       const moonHaloMat = new THREE.SpriteMaterial({ map: glowTex, color: 0xdbeafe, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
@@ -251,26 +286,14 @@
         { angle: 4.05, radius: 76, y: 25, scale: 1.1, speed: 0.015, puffs: [[0,0,0,3.3],[3.0,-0.3,-0.2,2.4],[-2.9,-0.2,0.3,2.3]] },
         { angle: 5.15, radius: 84, y: 28, scale: 1.28, speed: 0.013, puffs: [[0,0,0,3.6],[3.4,-0.4,0,2.7],[-3.2,-0.3,0.2,2.5],[1.1,1.5,0,2.3]] }
       ];
-
       for (const def of cloudDefs) {
         const cg = new THREE.Group();
-        const cMat = new THREE.MeshStandardMaterial({
-          color: SEASONS[0].cloudDay,
-          emissive: 0x1e293b,
-          emissiveIntensity: 0.08,
-          roughness: 0.96,
-          metalness: 0.0,
-          transparent: true,
-          opacity: 0.9
-        });
+        const cMat = new THREE.MeshStandardMaterial({ color: SEASONS[0].cloudDay, emissive: 0x1e293b, emissiveIntensity: 0.08, roughness: 0.96, metalness: 0.0, transparent: true, opacity: 0.9 });
         for (const [px0, py0, pz0, r0] of def.puffs) {
           const puff = new THREE.Mesh(new THREE.SphereGeometry(r0, 14, 12), cMat);
-          puff.position.set(px0, py0, pz0);
-          puff.scale.set(1.18, 0.72, 0.92);
-          cg.add(puff);
+          puff.position.set(px0, py0, pz0); puff.scale.set(1.18, 0.72, 0.92); cg.add(puff);
         }
-        cg.scale.setScalar(def.scale);
-        scene.add(cg);
+        cg.scale.setScalar(def.scale); scene.add(cg);
         clouds.push({ g: cg, mat: cMat, angle: def.angle, radius: def.radius, y: def.y, speed: def.speed });
       }
 
@@ -278,9 +301,7 @@
       const starGeo = new THREE.BufferGeometry(), sArr = new Float32Array(900 * 3);
       for (let i = 0; i < 900; i++) {
         const th = Math.random() * Math.PI * 2, ph = Math.acos(Math.random() * 0.92), rr = 110;
-        sArr[i * 3] = rr * Math.sin(ph) * Math.cos(th);
-        sArr[i * 3 + 1] = rr * Math.cos(ph);
-        sArr[i * 3 + 2] = rr * Math.sin(ph) * Math.sin(th);
+        sArr[i * 3] = rr * Math.sin(ph) * Math.cos(th); sArr[i * 3 + 1] = rr * Math.cos(ph); sArr[i * 3 + 2] = rr * Math.sin(ph) * Math.sin(th);
       }
       starGeo.setAttribute("position", new THREE.BufferAttribute(sArr, 3));
       const starMat = new THREE.PointsMaterial({ map: glowTex, color: 0xffffff, size: 1.8, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending });
@@ -314,10 +335,10 @@
       }
       meteorGroup.visible = false; scene.add(meteorGroup);
 
-      // Estado (arranca cerca del atardecer para lucir el cielo suave)
+      // Estado (inicia en zona de "tierra" mirando hacia el lago)
       let started = false, worldTime = 50;
-      let px = 0, pz = 14;
-      let yaw = 0, pitch = 0.22, targetYaw = 0, targetPitch = 0.22;
+      let px = 12, pz = 16;
+      let yaw = -0.68, pitch = 0.08, targetYaw = -0.68, targetPitch = 0.08;
       let fov = 65, targetFov = 65, inspecting = false, selectedStar = 0, followMeteor = false;
       let joyActive = false, joyId = null, joyX = 0, joyY = 0;
       const keys = {};
@@ -327,14 +348,8 @@
       let mYaw = 0, mPitch = 0.76;
       let audioCtx = null, soundOn = true;
 
-      const tmpSkyColor = new THREE.Color();
-      const tmpDayColor = new THREE.Color();
-      const tmpNightColor = new THREE.Color();
-      const tmpSunsetColor = new THREE.Color();
-      const tmpCloudCol = new THREE.Color();
-      const tmpCloudDay = new THREE.Color();
-      const tmpCloudNight = new THREE.Color();
-      const tmpCloudSunset = new THREE.Color();
+      const tmpSkyColor = new THREE.Color(), tmpDayColor = new THREE.Color(), tmpNightColor = new THREE.Color(), tmpSunsetColor = new THREE.Color();
+      const tmpCloudCol = new THREE.Color(), tmpCloudDay = new THREE.Color(), tmpCloudNight = new THREE.Color(), tmpCloudSunset = new THREE.Color();
 
       function chime(freq = 523.25, dur = 0.65) {
         if (!soundOn) return;
@@ -361,8 +376,13 @@
       function applySeasonTheme(s) {
         const r = document.documentElement.style;
         r.setProperty("--accent", s.accent); r.setProperty("--accent-2", s.accent2); r.setProperty("--panel", s.panel); r.setProperty("--border", s.border);
-        terrainMat.color.setHex(s.grass); domeMat.color.setHex(s.rib);
+        landMat.color.setHex(s.grass); waterMat.color.setHex(s.water); domeMat.color.setHex(s.rib);
         moonHaloMat.color.setHex(s.moonGlow);
+      }
+
+      function canWalkTo(x, z) {
+        if (Math.hypot(x, z) > DOME_RADIUS - 2.6) return false;
+        return getZone(x, z) === "tierra";
       }
 
       function openStar(idx) {
@@ -417,13 +437,8 @@
             const fwdX = Math.sin(yaw), fwdZ = Math.cos(yaw), rightX = -Math.cos(yaw), rightZ = Math.sin(yaw);
             const nextX = px + (fwdX * nz + rightX * nx) * 0.26;
             const nextZ = pz + (fwdZ * nz + rightZ * nx) * 0.26;
-            const rDist = Math.hypot(nextX, nextZ);
-            if (rDist <= DOME_RADIUS - 2.6) {
-              px = nextX; pz = nextZ;
-            } else {
-              px = (nextX / rDist) * (DOME_RADIUS - 2.6);
-              pz = (nextZ / rDist) * (DOME_RADIUS - 2.6);
-            }
+            if (canWalkTo(nextX, pz)) px = nextX;
+            if (canWalkTo(px, nextZ)) pz = nextZ;
           }
 
           if (!isDay) {
@@ -451,24 +466,15 @@
         applySeasonTheme(season);
 
         const cPos = worldTime % CYCLE_DURATION;
-        const cycleFrac = cPos / CYCLE_DURATION; // 0..1 vuelta completa
-        const sunAngle = cycleFrac * Math.PI * 2; // 0=amanecer, π/2=mediodía, π=atardecer, 3π/2=medianoche
+        const cycleFrac = cPos / CYCLE_DURATION;
+        const sunAngle = cycleFrac * Math.PI * 2;
         const moonAngle = sunAngle + Math.PI;
         const orbR = 92;
 
-        // Órbita continua de 360° alrededor del domo (inclinación sutil en Z para verse cinematográfica)
-        const sunPos = new THREE.Vector3(
-          Math.cos(sunAngle) * orbR,
-          Math.sin(sunAngle) * orbR,
-          Math.sin(sunAngle * 0.5) * -22 - 10
-        );
-        const moonPos = new THREE.Vector3(
-          Math.cos(moonAngle) * orbR,
-          Math.sin(moonAngle) * orbR,
-          Math.sin(moonAngle * 0.5) * -22 - 10
-        );
+        const sunPos = new THREE.Vector3(Math.cos(sunAngle) * orbR, Math.sin(sunAngle) * orbR, Math.sin(sunAngle * 0.5) * -22 - 10);
+        const moonPos = new THREE.Vector3(Math.cos(moonAngle) * orbR, Math.sin(moonAngle) * orbR, Math.sin(moonAngle * 0.5) * -22 - 10);
 
-        const sunElev = Math.sin(sunAngle); // -1..1
+        const sunElev = Math.sin(sunAngle);
         const dayFactor = smoothstep(-0.18, 0.32, sunElev);
         const sunsetFactor = Math.max(0, 1 - Math.abs(sunElev) / 0.36) * smoothstep(-0.32, -0.02, sunElev);
         const nightFactor = 1 - dayFactor;
@@ -486,41 +492,26 @@
         ambientLight.intensity = 0.32 + dayFactor * 0.42 + sunsetFactor * 0.14;
         starMat.opacity = Math.max(0.06, Math.pow(nightFactor, 1.35) * 0.96);
 
-        // Actualizar sol
-        sunGroup.position.copy(sunPos);
-        sunGroup.lookAt(0, 0, 0);
-        sunRing.rotation.z = worldTime * 0.15;
+        sunGroup.position.copy(sunPos); sunGroup.lookAt(0, 0, 0); sunRing.rotation.z = worldTime * 0.15;
         const sunVis = smoothstep(-0.16, 0.06, sunElev);
-        sunGroup.visible = sunVis > 0.02;
-        sunCoreMat.opacity = sunVis;
-        sunHaloMat.opacity = sunVis * (0.72 + sunsetFactor * 0.26);
-        sunRingMat.opacity = sunVis * 0.36;
+        sunGroup.visible = sunVis > 0.02; sunCoreMat.opacity = sunVis;
+        sunHaloMat.opacity = sunVis * (0.72 + sunsetFactor * 0.26); sunRingMat.opacity = sunVis * 0.36;
         sunHaloMat.color.setHex(0xfde68a).lerp(tmpSunsetColor, sunsetFactor * 0.6);
         if (sunPos.y > -8) sunLight.position.copy(sunPos).multiplyScalar(0.45);
 
-        // Actualizar luna (siempre en el lado opuesto al sol)
         const moonElev = Math.sin(moonAngle);
         const moonVis = smoothstep(-0.16, 0.06, moonElev);
-        moonGroup.position.copy(moonPos);
-        moonGroup.lookAt(0, 0, 0);
-        moonMesh.rotation.y += 0.0012;
-        moonGroup.visible = moonVis > 0.02;
-        moonMat.emissiveIntensity = moonVis * 0.52;
-        moonHaloMat.opacity = moonVis * 0.65;
+        moonGroup.position.copy(moonPos); moonGroup.lookAt(0, 0, 0); moonMesh.rotation.y += 0.0012;
+        moonGroup.visible = moonVis > 0.02; moonMat.emissiveIntensity = moonVis * 0.52; moonHaloMat.opacity = moonVis * 0.65;
 
-        // Nubes móviles (día, atardecer y noche)
-        tmpCloudDay.setHex(season.cloudDay);
-        tmpCloudNight.setHex(season.cloudNight);
-        tmpCloudSunset.setHex(season.cloudSunset);
+        // Suave vaivén solo en la malla "agua"
+        waterMesh.position.y = WATER_LEVEL + Math.sin(worldTime * 1.4) * 0.04;
+
+        tmpCloudDay.setHex(season.cloudDay); tmpCloudNight.setHex(season.cloudNight); tmpCloudSunset.setHex(season.cloudSunset);
         tmpCloudCol.copy(tmpCloudNight).lerp(tmpCloudDay, dayFactor).lerp(tmpCloudSunset, sunsetFactor * 0.65);
-
         for (const c of clouds) {
           c.angle += c.speed * dt;
-          c.g.position.set(
-            Math.cos(c.angle) * c.radius,
-            c.y + Math.sin(worldTime * 0.35 + c.angle * 2) * 0.7,
-            Math.sin(c.angle) * c.radius
-          );
+          c.g.position.set(Math.cos(c.angle) * c.radius, c.y + Math.sin(worldTime * 0.35 + c.angle * 2) * 0.7, Math.sin(c.angle) * c.radius);
           c.g.rotation.y = -c.angle + Math.PI / 2;
           c.mat.color.copy(tmpCloudCol);
           c.mat.emissive.setHex(season.moonGlow).lerp(tmpSunsetColor, sunsetFactor * 0.7);
@@ -535,15 +526,15 @@
 
         fov += (targetFov - fov) * 0.09; camera.fov = fov; camera.updateProjectionMatrix();
 
-        const eyeY = GROUND_Y + 1.82;
-        camera.position.set(px, eyeY, pz);
+        const groundY = getLandHeight(px, pz);
+        camera.position.set(px, groundY + 1.82, pz);
 
         if (followMeteor && meteorState === "active") aimAtWorldPos(meteorGroup.position);
         if (inspecting) aimAtWorldPos(specialStarMeshes[selectedStar].position);
 
         yaw += wrapAngle(targetYaw - yaw) * 0.12;
         pitch += (targetPitch - pitch) * 0.12;
-        camera.lookAt(px + Math.cos(pitch) * Math.sin(yaw) * 10, eyeY + Math.sin(pitch) * 10, pz + Math.cos(pitch) * Math.cos(yaw) * 10);
+        camera.lookAt(px + Math.cos(pitch) * Math.sin(yaw) * 10, groundY + 1.82 + Math.sin(pitch) * 10, pz + Math.cos(pitch) * Math.cos(yaw) * 10);
 
         specialStarMeshes.forEach((g, i) => { g.rotation.y += 0.008; g.rotation.x = Math.sin(worldTime + i) * 0.25; });
         renderer.render(scene, camera);
@@ -578,14 +569,8 @@
       joyWrap.addEventListener("pointerup", releaseJoy);
       joyWrap.addEventListener("pointercancel", releaseJoy);
 
-      window.addEventListener("keydown", e => {
-        keys[e.code] = true;
-        if (e.key) keys[e.key.toLowerCase()] = true;
-      });
-      window.addEventListener("keyup", e => {
-        keys[e.code] = false;
-        if (e.key) keys[e.key.toLowerCase()] = false;
-      });
+      window.addEventListener("keydown", e => { keys[e.code] = true; if (e.key) keys[e.key.toLowerCase()] = true; });
+      window.addEventListener("keyup", e => { keys[e.code] = false; if (e.key) keys[e.key.toLowerCase()] = false; });
 
       renderer.domElement.addEventListener("pointerdown", e => {
         if (!started || inspecting) return;
