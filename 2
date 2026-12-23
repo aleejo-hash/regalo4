@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>4 Alphas Interactivas</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
+    body { background: #0f0b12; color: #f8eff4; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+    nav { display: flex; gap: 6px; padding: 10px; background: #1a121f; border-bottom: 1px solid #35243f; flex-wrap: wrap; }
+    nav button { background: #261a2e; color: #e2d4ea; border: 1px solid #442f52; padding: 7px 12px; border-radius: 99px; cursor: pointer; font-size: 12px; }
+    nav button.active { background: #e11d48; color: #fff; border-color: #fb7185; }
+    .view { display: none; flex: 1; position: relative; align-items: center; justify-content: center; flex-direction: column; padding: 16px; gap: 12px; }
+    .view.active { display: flex; }
+    canvas { background: #140d18; border: 1px solid #35243f; border-radius: 14px; max-width: 100%; }
+    .controls { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+    .btn { background: #2d1e36; color: #fff; border: 1px solid #593b6b; padding: 8px 14px; border-radius: 10px; cursor: pointer; font-size: 13px; }
+    .btn.primary { background: #e11d48; border-color: #fb7185; }
+    .card { background: #1a121f; border: 1px solid #3a2747; padding: 16px 20px; border-radius: 14px; text-align: center; min-width: 260px; }
+    .big { font-size: 28px; font-weight: 700; color: #fde68a; }
+    .muted { font-size: 12px; color: #c4b5ce; }
+    .hotspot { position: relative; width: 320px; height: 220px; background: radial-gradient(circle at 50% 60%, #3b261d, #1a1014); border: 1px solid #5c3c2e; border-radius: 16px; }
+    .pin { position: absolute; width: 34px; height: 34px; border-radius: 50%; background: #fde68a; color: #1a1014; font-weight: 700; border: 2px solid #fff; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <nav>
+    <button class="active" data-tab="v1">1. Invernadero</button>
+    <button data-tab="v2">2. Diorama</button>
+    <button data-tab="v3">3. Ritmo</button>
+    <button data-tab="v4">4. Rebirth</button>
+  </nav>
+
+  <!-- 1. Invernadero orbital -->
+  <section id="v1" class="view active">
+    <canvas id="c1" width="360" height="260"></canvas>
+    <div class="controls">
+      <button class="btn" onclick="setSeason(0)">Primavera</button>
+      <button class="btn" onclick="setSeason(1)">Otoño</button>
+      <button class="btn" onclick="setSeason(2)">Noche</button>
+    </div>
+    <p class="muted">Partículas orbitales + cúpula simulada en 3D ligero.</p>
+  </section>
+
+  <!-- 2. Diorama de recuerdos -->
+  <section id="v2" class="view">
+    <div class="hotspot">
+      <button class="pin" style="top:34px;left:52px" onclick="openMemory('Linterna','Una noche tranquila y buena conversación.',392)">1</button>
+      <button class="pin" style="top:110px;left:145px" onclick="openMemory('Mapa','El plan de vernos de nuevo sin contar kilómetros.',523)">2</button>
+      <button class="pin" style="top:54px;left:238px" onclick="openMemory('Reloj','Cada minuto cuenta menos cuando estamos juntos.',659)">3</button>
+    </div>
+    <div class="card">
+      <div id="memTitle" style="font-weight:700;color:#fde68a">Toca un punto</div>
+      <div id="memText" class="muted" style="margin-top:4px">Cada pin abre un recuerdo + tono.</div>
+    </div>
+  </section>
+
+  <!-- 3. Mini-juego de ritmo -->
+  <section id="v3" class="view">
+    <canvas id="c3" width="320" height="240"></canvas>
+    <div class="controls">
+      <button class="btn primary" onclick="hitRhythm()">GOLPEAR (Espacio)</button>
+      <span class="btn" id="rScore">Puntos: 0</span>
+    </div>
+  </section>
+
+  <!-- 4. Collect & Rebirth -->
+  <section id="v4" class="view">
+    <div class="card">
+      <div class="muted">Monedas</div>
+      <div class="big" id="coins">0</div>
+      <div class="muted" id="stats" style="margin-top:6px">Poder: 1 · Rebirth x1</div>
+    </div>
+    <div class="controls">
+      <button class="btn primary" onclick="collect()">Recolectar</button>
+      <button class="btn" onclick="buyUpgrade()">Mejorar (10)</button>
+      <button class="btn" onclick="doRebirth()">Rebirth (50)</button>
+    </div>
+  </section>
+
+  <script>
+    // Navegación
+    document.querySelectorAll('nav button').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('nav button, .view').forEach(el => el.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.tab).classList.add('active');
+      };
+    });
+
+    // Audio simple compartido
+    const beep = (f = 440) => {
+      const ac = new (window.AudioContext || window.webkitAudioContext)();
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.frequency.value = f; g.gain.value = 0.06;
+      o.connect(g); g.connect(ac.destination);
+      o.start(); o.stop(ac.currentTime + 0.14);
+    };
+
+    // 1. Invernadero orbital
+    const c1 = document.getElementById('c1'), x1 = c1.getContext('2d');
+    const seasons = [
+      { bg: '#16241b', leaf: '#f472b6', dome: '#86efac' },
+      { bg: '#261712', leaf: '#fb923c', dome: '#fde68a' },
+      { bg: '#0c1026', leaf: '#93c5fd', dome: '#c4b5fd' }
+    ];
+    let season = 0, t1 = 0;
+    const leaves = Array.from({ length: 24 }, (_, i) => ({ a: i * 0.4, r: 25 + (i % 5) * 14, y: (i % 6) * 14 - 35 }));
+    window.setSeason = i => { season = i; beep(330 + i * 110); };
+
+    // 2. Diorama
+    window.openMemory = (t, d, f) => {
+      document.getElementById('memTitle').textContent = t;
+      document.getElementById('memText').textContent = d;
+      beep(f);
+    };
+
+    // 3. Ritmo
+    const c3 = document.getElementById('c3'), x3 = c3.getContext('2d');
+    let rNotes = [{ y: 0 }], rScore = 0;
+    window.hitRhythm = () => {
+      const hit = rNotes.findIndex(n => Math.abs(n.y - 195) < 28);
+      if (hit >= 0) {
+        rScore += 10; rNotes.splice(hit, 1); beep(587);
+      } else {
+        rScore = Math.max(0, rScore - 2); beep(196);
+      }
+      document.getElementById('rScore').textContent = 'Puntos: ' + rScore;
+    };
+    window.addEventListener('keydown', e => {
+      if (e.code === 'Space' && document.getElementById('v3').classList.contains('active')) {
+        e.preventDefault(); hitRhythm();
+      }
+    });
+
+    // 4. Rebirth
+    let coins = 0, power = 1, rebirth = 1;
+    const renderEcon = () => {
+      document.getElementById('coins').textContent = coins;
+      document.getElementById('stats').textContent = `Poder: ${power} · Rebirth x${rebirth}`;
+    };
+    window.collect = () => { coins += power * rebirth; beep(440); renderEcon(); };
+    window.buyUpgrade = () => {
+      if (coins >= 10) { coins -= 10; power += 1; beep(523); renderEcon(); }
+    };
+    window.doRebirth = () => {
+      if (coins >= 50) { coins = 0; power = 1; rebirth += 1; beep(784); renderEcon(); }
+    };
+
+    // Loop único para canvases
+    function loop() {
+      t1 += 0.025;
+      // Canvas 1
+      const s = seasons[season];
+      x1.fillStyle = s.bg; x1.fillRect(0, 0, c1.width, c1.height);
+      x1.strokeStyle = s.dome; x1.lineWidth = 2;
+      x1.beginPath(); x1.arc(180, 155, 86, Math.PI, 0); x1.stroke();
+      x1.beginPath(); x1.ellipse(180, 155, 86, 20, 0, 0, Math.PI * 2); x1.stroke();
+      leaves.forEach(l => {
+        const px = 180 + Math.cos(l.a + t1) * l.r;
+        const py = 128 + l.y + Math.sin(l.a + t1) * 10;
+        x1.fillStyle = s.leaf;
+        x1.beginPath(); x1.arc(px, py, 3.2, 0, Math.PI * 2); x1.fill();
+      });
+
+      // Canvas 3
+      x3.fillStyle = '#140d18'; x3.fillRect(0, 0, c3.width, c3.height);
+      x3.strokeStyle = '#fde68a'; x3.lineWidth = 3;
+      x3.beginPath(); x3.moveTo(40, 195); x3.lineTo(280, 195); x3.stroke();
+      if (Math.random() < 0.022) rNotes.push({ y: -10 });
+      rNotes.forEach(n => {
+        n.y += 2.6;
+        x3.strokeStyle = '#fb7185'; x3.lineWidth = 4;
+        x3.beginPath(); x3.arc(160, n.y, 16, 0, Math.PI * 2); x3.stroke();
+      });
+      rNotes = rNotes.filter(n => n.y < 260);
+
+      requestAnimationFrame(loop);
+    }
+    loop();
+  </script>
+</body>
+</html>
