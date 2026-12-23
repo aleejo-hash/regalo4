@@ -44,9 +44,9 @@
     .star-card p { font-size: 0.85rem; line-height: 1.45; margin-bottom: 10px; }
     .star-card .controls { display: flex; justify-content: center; gap: 6px; }
 
-    .intro { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(circle at 50% 42%, rgba(88, 28, 75, 0.58), rgba(6, 4, 14, 0.96) 72%); }
+    .intro { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; text-align: center; background: radial-gradient(circle at 50% 42%, rgba(88, 28, 75, 0.58), rgba(6, 4, 14, 0.96) 72%); }
     .intro.gone { display: none; }
-    .intro h1 { font-size: clamp(1.7rem, 5.5vw, 2.3rem); margin-bottom: 18px; }
+    .intro h1 { font-size: clamp(1.45rem, 4.8vw, 2.2rem); margin-bottom: 18px; max-width: 680px; line-height: 1.25; }
   </style>
 </head>
 <body>
@@ -88,7 +88,7 @@
   </div>
 
   <section class="intro" id="intro">
-    <h1>14.06</h1>
+    <h1>bienvenida al domo 1406 mi amor ♥</h1>
     <button class="primary" id="enterBtn" type="button">Entrar</button>
   </section>
 
@@ -504,6 +504,7 @@
       let npcAnimProgress = 0; // 0 = oculto, 1 = constelación completa
       let npcAnimDir = 0;      // 1 = apareciendo, -1 = desapareciendo, 0 = quieto
       let focusNpcSpawn = false;
+      let focusNpcDespawn = false;
       const npcWorldCenter = new THREE.Vector3();
 
       function buildConstellationNpc(seatY) {
@@ -800,6 +801,7 @@
 
       let started = false, worldTime = 50;
       let px = 11, pz = -8;
+      let walkBobPhase = 0, walkBobAmount = 0;
       let yaw = -Math.PI / 2, pitch = 0.02, targetYaw = -Math.PI / 2, targetPitch = 0.02;
       let fov = 65, targetFov = 65, inspecting = false, selectedStar = 0, followMeteor = false;
       let seatedOnSwing = false, swingAngle = 0, swingVel = 0, swingReturnTime = 0;
@@ -907,6 +909,7 @@
         cancelOtherZoomsForNpc();
         npcAnimDir = 1;
         focusNpcSpawn = true;
+        focusNpcDespawn = false;
         if (npcGroup) npcGroup.visible = true;
         playCrystalSound("spawn");
       }
@@ -915,7 +918,8 @@
         cancelOtherZoomsForNpc();
         npcAnimDir = -1;
         focusNpcSpawn = false;
-        targetFov = 65;
+        focusNpcDespawn = true;
+        targetFov = 36;
         px = ISLAND_CENTER.x + 2.8; pz = ISLAND_CENTER.z - 1.2;
         playCrystalSound("despawn");
       }
@@ -930,7 +934,7 @@
             if (focusNpcSpawn) { focusNpcSpawn = false; if (started) starBar.classList.add("show"); }
           } else if (npcAnimProgress <= 0) {
             npcAnimProgress = 0; npcAnimDir = 0; npcGroup.visible = false;
-            if (started) starBar.classList.add("show");
+            if (focusNpcDespawn) { focusNpcDespawn = false; targetFov = 65; if (started) starBar.classList.add("show"); }
           }
         }
         if (!npcGroup.visible) return;
@@ -976,21 +980,21 @@
       }
 
       function openStar(idx) {
-        if (focusNpcSpawn) return;
+        if (focusNpcSpawn || focusNpcDespawn) return;
         followMeteor = false; followMeteorBtn.classList.remove("primary");
         selectedStar = (idx + SPECIAL_STARS.length) % SPECIAL_STARS.length; const s = SPECIAL_STARS[selectedStar];
         inspecting = true; targetFov = 32; aimAtWorldPos(specialStarMeshes[selectedStar].position);
         starTag.textContent = `${selectedStar + 1} / ${SPECIAL_STARS.length}`; starTitle.textContent = s.title; starMsg.textContent = s.msg;
         starCard.classList.add("show"); starBar.classList.remove("show"); chime(440 + (selectedStar % 6) * 70, 0.7);
       }
-      function closeStar() { inspecting = false; if (!followMeteor) targetFov = 65; starCard.classList.remove("show"); if (started && !focusNpcSpawn) starBar.classList.add("show"); }
-      function triggerMeteorEvent() { if (focusNpcSpawn) return; closeStar(); meteorState = "warning"; meteorTimer = 2.4; meteorAlert.classList.add("show"); }
+      function closeStar() { inspecting = false; if (!followMeteor) targetFov = 65; starCard.classList.remove("show"); if (started && !focusNpcSpawn && !focusNpcDespawn) starBar.classList.add("show"); }
+      function triggerMeteorEvent() { if (focusNpcSpawn || focusNpcDespawn) return; closeStar(); meteorState = "warning"; meteorTimer = 2.4; meteorAlert.classList.add("show"); }
       function startMeteorFlight() {
         meteorAlert.classList.remove("show"); meteorState = "active"; meteorTimer = 6.4;
         mYaw = wrapAngle(yaw - 0.55); mPitch = 0.78; meteorGroup.visible = true;
         meteorBanner.textContent = `✦ ${METEOR_EVENTS[meteorMsgIdx++ % METEOR_EVENTS.length]}`; meteorBanner.classList.add("show");
         followMeteorBtn.style.display = "inline-flex";
-        if (!focusNpcSpawn) { followMeteor = true; followMeteorBtn.classList.add("primary"); }
+        if (!focusNpcSpawn && !focusNpcDespawn) { followMeteor = true; followMeteorBtn.classList.add("primary"); }
         chime(880, 1.1);
       }
       function formatMMSS(sec) { const s = Math.max(0, Math.ceil(sec)); return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`; }
@@ -1016,11 +1020,22 @@
             if (mag > 0.04) {
               const nx = strafe / Math.max(1, mag), nz = forward / Math.max(1, mag);
               const fwdX = Math.sin(yaw), fwdZ = Math.cos(yaw), rightX = -Math.cos(yaw), rightZ = Math.sin(yaw);
-              const nextX = px + (fwdX * nz + rightX * nx) * 0.28, nextZ = pz + (fwdZ * nz + rightZ * nx) * 0.28;
-              if (canWalkTo(nextX, pz)) px = nextX;
-              if (canWalkTo(px, nextZ)) pz = nextZ;
+              const nextX = px + (fwdX * nz + rightX * nx) * 0.11, nextZ = pz + (fwdZ * nz + rightZ * nx) * 0.11;
+              const movedX = canWalkTo(nextX, pz);
+              const movedZ = canWalkTo(px, nextZ);
+              if (movedX) px = nextX;
+              if (movedZ) pz = nextZ;
+              if (movedX || movedZ) {
+                walkBobAmount += (1 - walkBobAmount) * 0.14;
+                walkBobPhase += dt * 7.2;
+              } else {
+                walkBobAmount *= 0.85;
+              }
+            } else {
+              walkBobAmount *= 0.85;
             }
           } else {
+            walkBobAmount *= 0.8;
             const pump = Math.max(-1, Math.min(1, forward));
             swingVel += (-pump * 1.45 - swingAngle * 4.2) * dt;
             swingVel *= 0.965;
@@ -1038,7 +1053,7 @@
               trailSegs.forEach((seg, i) => { seg.rotation.z = worldTime * 4 + i; });
               if (meteorTimer <= 0) {
                 meteorState = "idle"; meteorGroup.visible = false; meteorBanner.classList.remove("show"); followMeteorBtn.style.display = "none";
-                if (followMeteor) { followMeteor = false; targetFov = 65; }
+                if (followMeteor) { followMeteor = false; if (!focusNpcDespawn) targetFov = 65; }
                 meteorCooldown = 44 + Math.random() * 44;
               }
             }
@@ -1132,7 +1147,11 @@
 
         fov += (targetFov - fov) * 0.09; camera.fov = fov; camera.updateProjectionMatrix();
 
-        let camX = px, camY = (isOnBridgeDeck(px, pz) ? getBridgeHeight(px) : getLandHeight(px, pz)) + 1.82, camZ = pz;
+        const bobY = Math.abs(Math.sin(walkBobPhase)) * 0.075 * walkBobAmount;
+        const bobX = Math.cos(walkBobPhase * 0.5) * 0.045 * walkBobAmount;
+        const rightX = -Math.cos(yaw), rightZ = Math.sin(yaw);
+
+        let camX = px + rightX * bobX, camY = (isOnBridgeDeck(px, pz) ? getBridgeHeight(px) : getLandHeight(px, pz)) + 1.82 + bobY, camZ = pz + rightZ * bobX;
         if (seatedOnSwing && swingPivot) {
           const seatWorld = new THREE.Vector3(-0.24, -1.55, 0.08);
           swingPivot.localToWorld(seatWorld);
@@ -1140,7 +1159,7 @@
         }
         camera.position.set(camX, camY, camZ);
 
-        if (focusNpcSpawn && npcGroup) {
+        if ((focusNpcSpawn || focusNpcDespawn) && npcGroup) {
           npcWorldCenter.set(0, 0.36, 0.02);
           npcGroup.localToWorld(npcWorldCenter);
           aimAtWorldPos(npcWorldCenter);
@@ -1152,7 +1171,9 @@
         }
 
         yaw += wrapAngle(targetYaw - yaw) * 0.12; pitch += (targetPitch - pitch) * 0.12;
+        const bobRoll = Math.sin(walkBobPhase * 0.5) * 0.012 * walkBobAmount;
         camera.lookAt(camX + Math.cos(pitch) * Math.sin(yaw) * 10, camY + Math.sin(pitch) * 10, camZ + Math.cos(pitch) * Math.cos(yaw) * 10);
+        camera.rotation.z += bobRoll;
 
         specialStarMeshes.forEach((g, i) => { g.rotation.y += 0.008; g.rotation.x = Math.sin(worldTime + i) * 0.25; });
         renderer.render(scene, camera);
@@ -1176,19 +1197,19 @@
       window.addEventListener("keyup", e => { keys[e.code] = false; if (e.key) keys[e.key.toLowerCase()] = false; });
 
       renderer.domElement.addEventListener("pointerdown", e => {
-        if (!started || inspecting || focusNpcSpawn) return;
+        if (!started || inspecting || focusNpcSpawn || focusNpcDespawn) return;
         dragging = true; moved = false; lastX = e.clientX; lastY = e.clientY;
         if (followMeteor) { followMeteor = false; followMeteorBtn.classList.remove("primary"); targetYaw = yaw; targetPitch = pitch; }
       });
       window.addEventListener("pointermove", e => {
-        if (!dragging || inspecting || focusNpcSpawn) return;
+        if (!dragging || inspecting || focusNpcSpawn || focusNpcDespawn) return;
         const dx = e.clientX - lastX, dy = e.clientY - lastY;
         if (Math.hypot(dx, dy) > 5) moved = true;
         lastX = e.clientX; lastY = e.clientY;
-        targetYaw = wrapAngle(targetYaw - dx * 0.0055); targetPitch = Math.max(-0.35, Math.min(1.22, targetPitch + dy * 0.0045));
+        targetYaw = wrapAngle(targetYaw - dx * 0.0055); targetPitch = Math.max(-0.35, Math.min(1.22, targetPitch - dy * 0.0045));
       });
       window.addEventListener("pointerup", e => {
-        if (!dragging) return; dragging = false; if (moved || inspecting || focusNpcSpawn) return;
+        if (!dragging) return; dragging = false; if (moved || inspecting || focusNpcSpawn || focusNpcDespawn) return;
         const rect = renderer.domElement.getBoundingClientRect();
         pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1; pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
         raycaster.setFromCamera(pointerNDC, camera); const hits = raycaster.intersectObjects(pickableStars, false);
@@ -1198,8 +1219,8 @@
       swingSitBtn.addEventListener("click", enterSwing);
       swingLeaveBtn.addEventListener("click", leaveSwing);
       enterBtn.addEventListener("click", () => { started = true; intro.classList.add("gone"); joyWrap.classList.add("show"); starBar.classList.add("show"); chime(523.25, 0.7); });
-      followMeteorBtn.addEventListener("click", () => { if (meteorState !== "active" || focusNpcSpawn) return; followMeteor = !followMeteor; targetFov = followMeteor ? 36 : 65; followMeteorBtn.classList.toggle("primary", followMeteor); });
-      viewStarBtn.addEventListener("click", () => { if (focusNpcSpawn) return; let best = 0, dMin = Infinity; SPECIAL_STARS.forEach((s, i) => { const d = Math.hypot(wrapAngle(s.yaw - yaw), s.pitch - pitch); if (d < dMin) { dMin = d; best = i; } }); openStar(best); });
+      followMeteorBtn.addEventListener("click", () => { if (meteorState !== "active" || focusNpcSpawn || focusNpcDespawn) return; followMeteor = !followMeteor; targetFov = followMeteor ? 36 : 65; followMeteorBtn.classList.toggle("primary", followMeteor); });
+      viewStarBtn.addEventListener("click", () => { if (focusNpcSpawn || focusNpcDespawn) return; let best = 0, dMin = Infinity; SPECIAL_STARS.forEach((s, i) => { const d = Math.hypot(wrapAngle(s.yaw - yaw), s.pitch - pitch); if (d < dMin) { dMin = d; best = i; } }); openStar(best); });
       prevStarBtn.addEventListener("click", () => openStar(selectedStar - 1)); nextStarBtn.addEventListener("click", () => openStar(selectedStar + 1)); closeStarBtn.addEventListener("click", closeStar);
       soundBtn.addEventListener("click", () => { soundOn = !soundOn; soundBtn.textContent = soundOn ? "🔊" : "🔇"; if (soundOn) chime(659.25, 0.3); });
 
