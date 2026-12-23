@@ -26,6 +26,10 @@
     .meteor-banner { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 92px); transform: translateX(-50%); z-index: 8; display: none; max-width: 440px; width: calc(100% - 28px); background: var(--panel); border: 1px solid var(--accent-2); border-radius: 16px; padding: 11px 16px; text-align: center; font-size: 0.88rem; pointer-events: none; }
     .meteor-banner.show { display: block; }
 
+    .npc-dialogue { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 64px); transform: translateX(-50%); z-index: 10; display: none; max-width: 520px; width: calc(100% - 28px); background: var(--panel); backdrop-filter: blur(14px); border: 1px solid var(--accent-2); border-radius: 18px; padding: 12px 18px; text-align: center; font-size: 0.92rem; line-height: 1.45; letter-spacing: 0.01em; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45); pointer-events: none; }
+    .npc-dialogue.show { display: block; }
+    .npc-dialogue .npc-label { display: block; font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.14em; color: var(--accent-2); margin-bottom: 4px; opacity: 0.9; }
+
     .swing-prompt { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 28px); transform: translateX(-50%); z-index: 9; display: none; pointer-events: auto; }
     .swing-prompt.show { display: flex; gap: 8px; align-items: center; }
     .swing-prompt button { padding: 10px 18px; font-size: 0.86rem; box-shadow: 0 8px 24px rgba(0,0,0,0.45); }
@@ -63,6 +67,10 @@
 
   <div class="meteor-alert" id="meteorAlert">✦ algo va a cruzar la noche...</div>
   <div class="meteor-banner" id="meteorBanner"></div>
+  <div class="npc-dialogue" id="npcDialogue">
+    <span class="npc-label">✦ Constelación</span>
+    <span id="npcDialogueText"></span>
+  </div>
   <div class="joy-wrap" id="joyWrap"><div class="joy-knob" id="joyKnob"></div></div>
 
   <div class="swing-prompt" id="swingPrompt">
@@ -118,6 +126,8 @@
       const closeStarBtn = document.getElementById("closeStarBtn");
       const meteorAlert = document.getElementById("meteorAlert");
       const meteorBanner = document.getElementById("meteorBanner");
+      const npcDialogue = document.getElementById("npcDialogue");
+      const npcDialogueText = document.getElementById("npcDialogueText");
 
       const SEASON_DURATION = 120, DAY_DURATION = 60, CYCLE_DURATION = 120;
       const DOME_RADIUS = 62;
@@ -131,18 +141,18 @@
       ];
 
       const SPECIAL_STARS = [
-        { title: "Día 1", msg: "Tu risa me arregla el día sin intentarlo.", yaw: 0.0, pitch: 0.52, color: 0xfde68a },
-        { title: "Día 2", msg: "Hablar contigo de noche es mi plan favorito.", yaw: 0.58, pitch: 0.64, color: 0xf9a8d4 },
-        { title: "Día 3", msg: "La distancia no le quita peso a lo nuestro.", yaw: 1.16, pitch: 0.44, color: 0x93c5fd },
-        { title: "Día 4", msg: "Guardo cada detalle chiquito que me mandas.", yaw: 1.74, pitch: 0.72, color: 0xfca5a5 },
-        { title: "Día 5", msg: "Contigo hasta el silencio se siente cómodo.", yaw: 2.34, pitch: 0.50, color: 0xc4b5fd },
-        { title: "Día 6", msg: "Cada día que pasa es uno menos para verte.", yaw: 2.94, pitch: 0.68, color: 0x6ee7b7 },
-        { title: "Día 7", msg: "Me encanta tu forma de ser, tal cual.", yaw: -2.65, pitch: 0.46, color: 0xfda4af },
-        { title: "Día 8", msg: "Nuestras charlas largas son oro puro.", yaw: -2.05, pitch: 0.66, color: 0x7dd3fc },
-        { title: "Día 9", msg: "Elegirnos bonito siempre va a valer la pena.", yaw: -1.45, pitch: 0.52, color: 0xfef08a },
-        { title: "Día 10", msg: "Gracias por estar ahí cuando más lo necesito.", yaw: -0.92, pitch: 0.74, color: 0xe9d5ff },
-        { title: "Día 11", msg: "El abrazo que te debo va a ser gigante.", yaw: -0.46, pitch: 0.42, color: 0xfdba74 },
-        { title: "Día 12", msg: "Si pido un deseo en el cielo, eres tú.", yaw: 0.25, pitch: 0.86, color: 0xfff1f2 }
+        { title: "Vega", msg: "Tu risa me arregla el día sin intentarlo.", yaw: 0.0, pitch: 0.52, color: 0xfde68a },
+        { title: "Altair", msg: "Hablar contigo de noche es mi plan favorito.", yaw: 0.58, pitch: 0.64, color: 0xf9a8d4 },
+        { title: "Sirius", msg: "La distancia no le quita peso a lo nuestro.", yaw: 1.16, pitch: 0.44, color: 0x93c5fd },
+        { title: "Polaris", msg: "Guardo cada detalle chiquito que me mandas.", yaw: 1.74, pitch: 0.72, color: 0xfca5a5 },
+        { title: "Lyra", msg: "Contigo hasta el silencio se siente cómodo.", yaw: 2.34, pitch: 0.50, color: 0xc4b5fd },
+        { title: "Deneb", msg: "Cada día que pasa es uno menos para verte.", yaw: 2.94, pitch: 0.68, color: 0x6ee7b7 },
+        { title: "Capella", msg: "Me encanta tu forma de ser, tal cual.", yaw: -2.65, pitch: 0.46, color: 0xfda4af },
+        { title: "Arcturus", msg: "Nuestras charlas largas son oro puro.", yaw: -2.05, pitch: 0.66, color: 0x7dd3fc },
+        { title: "Spica", msg: "Elegirnos bonito siempre va a valer la pena.", yaw: -1.45, pitch: 0.52, color: 0xfef08a },
+        { title: "Kepler", msg: "Gracias por estar ahí cuando más lo necesito.", yaw: -0.92, pitch: 0.74, color: 0xe9d5ff },
+        { title: "Venus", msg: "El abrazo que te debo va a ser gigante.", yaw: -0.46, pitch: 0.42, color: 0xfdba74 },
+        { title: "Neptuno", msg: "Si pido un deseo en el cielo, eres tú.", yaw: 0.25, pitch: 0.86, color: 0xfff1f2 }
       ];
 
       const METEOR_EVENTS = [
@@ -151,6 +161,8 @@
         "Que nos alcance el tiempo para todos los planes.",
         "Directo a tu bandeja de recuerdos bonitos."
       ];
+
+      const NPC_SPAWN_LINE = "tranquila, jamas estaras sola mientras me tengas a mi, siempre encontrare la manera de estar a tu lado";
 
       function smoothstep(edge0, edge1, x) {
         const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
@@ -493,6 +505,55 @@
       const lookAtTmp = new THREE.Vector3();
       const meteorDirTmp = new THREE.Vector3();
 
+      // Estado del diálogo de aparición del NPC
+      let npcDialogueTimer = null, npcVoiceStep = 0;
+
+      function stopNpcDialogue() {
+        if (npcDialogueTimer) { clearInterval(npcDialogueTimer); npcDialogueTimer = null; }
+        npcDialogue.classList.remove("show");
+        npcDialogueText.textContent = "";
+      }
+
+      function playNpcVoiceBlip(charIdx) {
+        if (!soundOn) return;
+        try {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+          const now = audioCtx.currentTime;
+          const baseFreqs = [392.0, 440.0, 493.88, 523.25, 587.33, 659.25];
+          const freq = baseFreqs[(charIdx + (npcVoiceStep++ % 2)) % baseFreqs.length] * (0.96 + (charIdx % 5) * 0.025);
+          const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, now);
+          osc.frequency.exponentialRampToValueAtTime(freq * 1.08, now + 0.055);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.exponentialRampToValueAtTime(0.028, now + 0.012);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.085);
+          osc.connect(gain); gain.connect(audioCtx.destination);
+          osc.start(now); osc.stop(now + 0.095);
+        } catch (_) {}
+      }
+
+      function startNpcSpawnDialogue() {
+        stopNpcDialogue();
+        npcDialogue.classList.add("show");
+        let idx = 0;
+        npcDialogueTimer = setInterval(() => {
+          if (npcAnimDir !== 1 || npcAnimProgress >= 1 || !seatedOnSwing) {
+            stopNpcDialogue();
+            return;
+          }
+          idx++;
+          npcDialogueText.textContent = NPC_SPAWN_LINE.slice(0, idx);
+          const ch = NPC_SPAWN_LINE[idx - 1];
+          if (ch && ch !== " " && ch !== "," && idx % 2 === 1) playNpcVoiceBlip(idx);
+          if (idx >= NPC_SPAWN_LINE.length) {
+            clearInterval(npcDialogueTimer);
+            npcDialogueTimer = null;
+          }
+        }, 78);
+      }
+
       function buildConstellationNpc(seatY) {
         npcGroup = new THREE.Group(); npcGroup.position.set(0.28, seatY - 0.04, -0.02); npcGroup.visible = false;
         const posArr = new Float32Array(npcNodes.length * 3);
@@ -570,7 +631,7 @@
       }
       TREE_SPECS.forEach(buildUniqueTree);
 
-      // FAROLES PERIMETRALES (optimizados: 7 PointLight + halos amplios)
+      // FAROLES PERIMETRALES
       const perimeterLights = [];
       function addSmallLantern(lx, lz, intensity, distance, haloSize, withLight) {
         const ly = getLandHeight(lx, lz);
@@ -1022,16 +1083,34 @@
       }
 
       function cancelOtherZoomsForNpc() { inspecting = false; starCard.classList.remove("show"); followMeteor = false; followMeteorBtn.classList.remove("primary"); }
-      function enterSwing() { seatedOnSwing = true; swingReturnTime = 0; swingSitBtn.style.display = "none"; swingLeaveBtn.style.display = "inline-flex"; cancelOtherZoomsForNpc(); npcAnimDir = 1; focusNpcSpawn = true; focusNpcDespawn = false; if (npcGroup) npcGroup.visible = true; playCrystalSound("spawn"); }
-      function leaveSwing() { seatedOnSwing = false; swingReturnTime = 0; swingSitBtn.style.display = "inline-flex"; swingLeaveBtn.style.display = "none"; cancelOtherZoomsForNpc(); npcAnimDir = -1; focusNpcSpawn = false; focusNpcDespawn = true; targetFov = 36; px = ISLAND_CENTER.x + 2.8; pz = ISLAND_CENTER.z - 1.2; playCrystalSound("despawn"); }
+      function enterSwing() {
+        seatedOnSwing = true; swingReturnTime = 0; swingSitBtn.style.display = "none"; swingLeaveBtn.style.display = "inline-flex";
+        cancelOtherZoomsForNpc(); npcAnimDir = 1; focusNpcSpawn = true; focusNpcDespawn = false;
+        if (npcGroup) npcGroup.visible = true;
+        playCrystalSound("spawn");
+        startNpcSpawnDialogue();
+      }
+      function leaveSwing() {
+        seatedOnSwing = false; swingReturnTime = 0; swingSitBtn.style.display = "inline-flex"; swingLeaveBtn.style.display = "none";
+        stopNpcDialogue();
+        cancelOtherZoomsForNpc(); npcAnimDir = -1; focusNpcSpawn = false; focusNpcDespawn = true;
+        targetFov = 36; px = ISLAND_CENTER.x + 2.8; pz = ISLAND_CENTER.z - 1.2;
+        playCrystalSound("despawn");
+      }
 
       function updateConstellationNpc(dt) {
         if (!npcGroup || !npcStarPoints || !npcLineSegments) return;
         if (npcAnimDir !== 0) {
           const speed = npcAnimDir === 1 ? 0.38 : 1.15;
           npcAnimProgress += npcAnimDir * speed * dt;
-          if (npcAnimProgress >= 1) { npcAnimProgress = 1; npcAnimDir = 0; if (focusNpcSpawn) { focusNpcSpawn = false; if (started) starBar.classList.add("show"); } }
-          else if (npcAnimProgress <= 0) { npcAnimProgress = 0; npcAnimDir = 0; npcGroup.visible = false; if (focusNpcDespawn) { focusNpcDespawn = false; targetFov = 65; if (started) starBar.classList.add("show"); } }
+          if (npcAnimProgress >= 1) {
+            npcAnimProgress = 1; npcAnimDir = 0;
+            stopNpcDialogue();
+            if (focusNpcSpawn) { focusNpcSpawn = false; if (started) starBar.classList.add("show"); }
+          } else if (npcAnimProgress <= 0) {
+            npcAnimProgress = 0; npcAnimDir = 0; npcGroup.visible = false;
+            if (focusNpcDespawn) { focusNpcDespawn = false; targetFov = 65; if (started) starBar.classList.add("show"); }
+          }
         }
         if (!npcGroup.visible) return;
         const t = npcAnimProgress, ease = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2, lineT = Math.max(0, Math.min(1, (t - 0.25) / 0.75)), breathe = Math.sin(worldTime * 2.2) * 0.012;
