@@ -2,182 +2,869 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>4 Alphas Interactivas</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Nuestra Cúpula · 14.06</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
-    body { background: #0f0b12; color: #f8eff4; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
-    nav { display: flex; gap: 6px; padding: 10px; background: #1a121f; border-bottom: 1px solid #35243f; flex-wrap: wrap; }
-    nav button { background: #261a2e; color: #e2d4ea; border: 1px solid #442f52; padding: 7px 12px; border-radius: 99px; cursor: pointer; font-size: 12px; }
-    nav button.active { background: #e11d48; color: #fff; border-color: #fb7185; }
-    .view { display: none; flex: 1; position: relative; align-items: center; justify-content: center; flex-direction: column; padding: 16px; gap: 12px; }
-    .view.active { display: flex; }
-    canvas { background: #140d18; border: 1px solid #35243f; border-radius: 14px; max-width: 100%; }
-    .controls { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
-    .btn { background: #2d1e36; color: #fff; border: 1px solid #593b6b; padding: 8px 14px; border-radius: 10px; cursor: pointer; font-size: 13px; }
-    .btn.primary { background: #e11d48; border-color: #fb7185; }
-    .card { background: #1a121f; border: 1px solid #3a2747; padding: 16px 20px; border-radius: 14px; text-align: center; min-width: 260px; }
-    .big { font-size: 28px; font-weight: 700; color: #fde68a; }
-    .muted { font-size: 12px; color: #c4b5ce; }
-    .hotspot { position: relative; width: 320px; height: 220px; background: radial-gradient(circle at 50% 60%, #3b261d, #1a1014); border: 1px solid #5c3c2e; border-radius: 16px; }
-    .pin { position: absolute; width: 34px; height: 34px; border-radius: 50%; background: #fde68a; color: #1a1014; font-weight: 700; border: 2px solid #fff; cursor: pointer; }
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #070510;
+      color: #fff5f7;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      touch-action: none;
+    }
+
+    canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .hud-top {
+      position: fixed;
+      top: calc(env(safe-area-inset-top, 0px) + 12px);
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      z-index: 5;
+      pointer-events: none;
+    }
+
+    .pill {
+      pointer-events: auto;
+      background: rgba(16, 11, 28, 0.68);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 228, 238, 0.22);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 0.72rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: #ffeef4;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .actions {
+      display: flex;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    button {
+      font-family: inherit;
+      font-size: 0.76rem;
+      font-weight: 600;
+      border: 1px solid rgba(255, 228, 238, 0.28);
+      background: rgba(24, 15, 40, 0.78);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: #fff1f5;
+      border-radius: 999px;
+      padding: 7px 13px;
+      cursor: pointer;
+    }
+
+    button:active { transform: scale(0.96); }
+    button.primary {
+      background: linear-gradient(135deg, #fb7185, #be123c);
+      border: none;
+      color: #fff;
+      box-shadow: 0 10px 28px rgba(225, 29, 72, 0.35);
+    }
+
+    .hud-bottom {
+      position: fixed;
+      left: 14px;
+      right: 14px;
+      bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      z-index: 6;
+      pointer-events: none;
+    }
+
+    .star-bar {
+      pointer-events: auto;
+      display: inline-flex;
+      gap: 8px;
+      align-items: center;
+      background: rgba(16, 11, 28, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(253, 230, 138, 0.3);
+      border-radius: 999px;
+      padding: 6px 10px;
+    }
+
+    .star-card {
+      pointer-events: auto;
+      display: none;
+      max-width: 440px;
+      width: 100%;
+      background: rgba(15, 10, 26, 0.88);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(253, 230, 138, 0.42);
+      border-radius: 20px;
+      padding: 15px 18px;
+      text-align: center;
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.5);
+    }
+
+    .star-card.show { display: block; }
+
+    .star-card .tag {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.7rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #fde68a;
+      margin-bottom: 6px;
+    }
+
+    .star-card h2 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: #fff5f7;
+    }
+
+    .star-card p {
+      font-size: 0.9rem;
+      line-height: 1.48;
+      color: #ffe4ee;
+      margin-bottom: 12px;
+    }
+
+    .star-card .controls {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .intro {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 28px;
+      text-align: center;
+      background: radial-gradient(circle at 50% 42%, rgba(88, 28, 75, 0.58), rgba(6, 4, 14, 0.96) 72%);
+    }
+
+    .intro.gone { display: none; }
+
+    .intro .tag {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.72rem;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: #fde68a;
+      margin-bottom: 10px;
+    }
+
+    .intro h1 {
+      font-size: clamp(1.7rem, 5.5vw, 2.3rem);
+      line-height: 1.15;
+      margin-bottom: 10px;
+      color: #fff5f7;
+    }
+
+    .intro p {
+      max-width: 360px;
+      font-size: 0.92rem;
+      line-height: 1.5;
+      color: rgba(255, 228, 238, 0.88);
+      margin-bottom: 22px;
+    }
   </style>
 </head>
 <body>
-  <nav>
-    <button class="active" data-tab="v1">1. Invernadero</button>
-    <button data-tab="v2">2. Diorama</button>
-    <button data-tab="v3">3. Ritmo</button>
-    <button data-tab="v4">4. Rebirth</button>
-  </nav>
+  <canvas id="scene"></canvas>
 
-  <!-- 1. Invernadero orbital -->
-  <section id="v1" class="view active">
-    <canvas id="c1" width="360" height="260"></canvas>
-    <div class="controls">
-      <button class="btn" onclick="setSeason(0)">Primavera</button>
-      <button class="btn" onclick="setSeason(1)">Otoño</button>
-      <button class="btn" onclick="setSeason(2)">Noche</button>
+  <div class="hud-top">
+    <div class="pill">
+      <span id="seasonBadge">Primavera</span>
+      <span style="opacity:.45">·</span>
+      <span id="phaseBadge">Noche</span>
+      <span style="opacity:.45">·</span>
+      <span id="timerBadge">01:00</span>
     </div>
-    <p class="muted">Partículas orbitales + cúpula simulada en 3D ligero.</p>
-  </section>
+    <div class="actions">
+      <button id="soundBtn" type="button">🔊</button>
+    </div>
+  </div>
 
-  <!-- 2. Diorama de recuerdos -->
-  <section id="v2" class="view">
-    <div class="hotspot">
-      <button class="pin" style="top:34px;left:52px" onclick="openMemory('Linterna','Una noche tranquila y buena conversación.',392)">1</button>
-      <button class="pin" style="top:110px;left:145px" onclick="openMemory('Mapa','El plan de vernos de nuevo sin contar kilómetros.',523)">2</button>
-      <button class="pin" style="top:54px;left:238px" onclick="openMemory('Reloj','Cada minuto cuenta menos cuando estamos juntos.',659)">3</button>
+  <div class="hud-bottom">
+    <div class="star-card" id="starCard">
+      <div class="tag" id="starTag">Estrella 1 / 12</div>
+      <h2 id="starTitle"></h2>
+      <p id="starMsg"></p>
+      <div class="controls">
+        <button id="prevStarBtn" type="button">← Anterior</button>
+        <button id="closeStarBtn" class="primary" type="button">Volver a mirar</button>
+        <button id="nextStarBtn" type="button">Siguiente →</button>
+      </div>
     </div>
-    <div class="card">
-      <div id="memTitle" style="font-weight:700;color:#fde68a">Toca un punto</div>
-      <div id="memText" class="muted" style="margin-top:4px">Cada pin abre un recuerdo + tono.</div>
-    </div>
-  </section>
 
-  <!-- 3. Mini-juego de ritmo -->
-  <section id="v3" class="view">
-    <canvas id="c3" width="320" height="240"></canvas>
-    <div class="controls">
-      <button class="btn primary" onclick="hitRhythm()">GOLPEAR (Espacio)</button>
-      <span class="btn" id="rScore">Puntos: 0</span>
+    <div class="star-bar" id="starBar">
+      <span style="font-size:0.75rem;color:#ffe4ee;padding:0 4px;" id="hintLabel">Arrastra para mirar 360°</span>
+      <button id="viewStarBtn" class="primary" type="button">✦ Ver estrella</button>
     </div>
-  </section>
+  </div>
 
-  <!-- 4. Collect & Rebirth -->
-  <section id="v4" class="view">
-    <div class="card">
-      <div class="muted">Monedas</div>
-      <div class="big" id="coins">0</div>
-      <div class="muted" id="stats" style="margin-top:6px">Poder: 1 · Rebirth x1</div>
-    </div>
-    <div class="controls">
-      <button class="btn primary" onclick="collect()">Recolectar</button>
-      <button class="btn" onclick="buyUpgrade()">Mejorar (10)</button>
-      <button class="btn" onclick="doRebirth()">Rebirth (50)</button>
-    </div>
+  <section class="intro" id="intro">
+    <div class="tag">14.06 · Primera persona</div>
+    <h1>Nuestra cúpula bajo el cielo</h1>
+    <p>Entra a la cúpula, gira la cámara 360° para ver cómo cambian las estaciones, el día, la noche y las estrellas fugaces. Cuando una estrella te llame la atención, dale a «Ver estrella».</p>
+    <button class="primary" id="enterBtn" type="button">Entrar a la cúpula</button>
   </section>
 
   <script>
-    // Navegación
-    document.querySelectorAll('nav button').forEach(btn => {
-      btn.onclick = () => {
-        document.querySelectorAll('nav button, .view').forEach(el => el.classList.remove('active'));
-        btn.classList.add('active');
-        document.getElementById(btn.dataset.tab).classList.add('active');
-      };
-    });
+    (function () {
+      const canvas = document.getElementById("scene");
+      const ctx = canvas.getContext("2d", { alpha: false });
+      const seasonBadge = document.getElementById("seasonBadge");
+      const phaseBadge = document.getElementById("phaseBadge");
+      const timerBadge = document.getElementById("timerBadge");
+      const soundBtn = document.getElementById("soundBtn");
+      const intro = document.getElementById("intro");
+      const enterBtn = document.getElementById("enterBtn");
+      const viewStarBtn = document.getElementById("viewStarBtn");
+      const starCard = document.getElementById("starCard");
+      const starTag = document.getElementById("starTag");
+      const starTitle = document.getElementById("starTitle");
+      const starMsg = document.getElementById("starMsg");
+      const prevStarBtn = document.getElementById("prevStarBtn");
+      const nextStarBtn = document.getElementById("nextStarBtn");
+      const closeStarBtn = document.getElementById("closeStarBtn");
+      const starBar = document.getElementById("starBar");
 
-    // Audio simple compartido
-    const beep = (f = 440) => {
-      const ac = new (window.AudioContext || window.webkitAudioContext)();
-      const o = ac.createOscillator(), g = ac.createGain();
-      o.frequency.value = f; g.gain.value = 0.06;
-      o.connect(g); g.connect(ac.destination);
-      o.start(); o.stop(ac.currentTime + 0.14);
-    };
+      // Estaciones: 2 minutos cada una (120 s)
+      const SEASON_DURATION = 120;
+      // Día: 1 min (60 s), Noche: 1 min (60 s)
+      const DAY_DURATION = 60;
+      const NIGHT_DURATION = 60;
+      const CYCLE_DURATION = DAY_DURATION + NIGHT_DURATION;
 
-    // 1. Invernadero orbital
-    const c1 = document.getElementById('c1'), x1 = c1.getContext('2d');
-    const seasons = [
-      { bg: '#16241b', leaf: '#f472b6', dome: '#86efac' },
-      { bg: '#261712', leaf: '#fb923c', dome: '#fde68a' },
-      { bg: '#0c1026', leaf: '#93c5fd', dome: '#c4b5fd' }
-    ];
-    let season = 0, t1 = 0;
-    const leaves = Array.from({ length: 24 }, (_, i) => ({ a: i * 0.4, r: 25 + (i % 5) * 14, y: (i % 6) * 14 - 35 }));
-    window.setSeason = i => { season = i; beep(330 + i * 110); };
+      const SEASONS = [
+        {
+          name: "Primavera",
+          dome: "rgba(244, 182, 206, 0.34)",
+          rib: "rgba(255, 224, 236, 0.42)",
+          groundNight: "#171222",
+          groundDay: "#304a3b",
+          skyNightTop: "#090617",
+          skyNightBot: "#2a1433",
+          skyDayTop: "#497fb3",
+          skyDayBot: "#f4b6c8",
+          particle: "rgba(255, 196, 218, 0.9)",
+          pType: "petal",
+          pCount: 38
+        },
+        {
+          name: "Verano",
+          dome: "rgba(254, 230, 138, 0.28)",
+          rib: "rgba(255, 240, 190, 0.4)",
+          groundNight: "#101b1b",
+          groundDay: "#2e543a",
+          skyNightTop: "#050918",
+          skyNightBot: "#12263f",
+          skyDayTop: "#2f78c4",
+          skyDayBot: "#fde68a",
+          particle: "rgba(254, 240, 138, 0.95)",
+          pType: "firefly",
+          pCount: 44
+        },
+        {
+          name: "Otoño",
+          dome: "rgba(251, 146, 60, 0.3)",
+          rib: "rgba(255, 210, 175, 0.38)",
+          groundNight: "#1d1112",
+          groundDay: "#5a3222",
+          skyNightTop: "#110714",
+          skyNightBot: "#3a191c",
+          skyDayTop: "#52628f",
+          skyDayBot: "#f39c6b",
+          particle: "rgba(251, 146, 60, 0.92)",
+          pType: "leaf",
+          pCount: 34
+        },
+        {
+          name: "Invierno",
+          dome: "rgba(186, 230, 253, 0.32)",
+          rib: "rgba(224, 242, 254, 0.48)",
+          groundNight: "#0f172a",
+          groundDay: "#48607a",
+          skyNightTop: "#040814",
+          skyNightBot: "#1a2947",
+          skyDayTop: "#6489b0",
+          skyDayBot: "#dbeafe",
+          particle: "rgba(255, 255, 255, 0.9)",
+          pType: "snow",
+          pCount: 54
+        }
+      ];
 
-    // 2. Diorama
-    window.openMemory = (t, d, f) => {
-      document.getElementById('memTitle').textContent = t;
-      document.getElementById('memText').textContent = d;
-      beep(f);
-    };
+      // 12 estrellas especiales (inspiradas en el calendario de adviento)
+      const SPECIAL_STARS = [
+        {
+          title: "La primera vez que me reí contigo",
+          msg: "Ese día entendí que hablar contigo me cambiaba el ánimo completo, aunque estuviéramos lejos.",
+          yaw: 0.0, pitch: 0.48, color: "#fde68a", accent: "#fb7185", rays: 8, rings: 1, style: "corona"
+        },
+        {
+          title: "Tu voz cuando llega la noche",
+          msg: "No importa lo pesado que haya estado el día, escucharte un rato me devuelve la calma.",
+          yaw: 0.55, pitch: 0.62, color: "#f9a8d4", accent: "#c084fc", rays: 6, rings: 2, style: "orbit"
+        },
+        {
+          title: "Los kilómetros que no pudieron",
+          msg: "Hay mucha gente cerca que no se siente como casa, y tú estás lejos y eres mi lugar favorito.",
+          yaw: 1.15, pitch: 0.42, color: "#93c5fd", accent: "#f472b6", rays: 4, rings: 2, style: "cross"
+        },
+        {
+          title: "Tu risa sincera",
+          msg: "Es mi sonido favorito del mundo. Si pudiera guardarla en un frasco, la escucharía cada mañana.",
+          yaw: 1.72, pitch: 0.72, color: "#fca5a5", accent: "#fde68a", rays: 10, rings: 1, style: "bloom"
+        },
+        {
+          title: "Los detalles chiquitos",
+          msg: "Un mensaje de buenos días, una foto cualquiera, un «avísame cuando llegues». Todo eso me hace feliz.",
+          yaw: 2.35, pitch: 0.50, color: "#c4b5fd", accent: "#93c5fd", rays: 6, rings: 1, style: "orbit"
+        },
+        {
+          title: "Cuando nos toca esperar",
+          msg: "Esperar por ti vale toda la pena del mundo. Cada día que pasa es un día menos para abrazarte.",
+          yaw: 2.95, pitch: 0.68, color: "#6ee7b7", accent: "#fde68a", rays: 8, rings: 2, style: "corona"
+        },
+        {
+          title: "Lo bonito de ser tú",
+          msg: "Me encanta tu forma de ser, tu ternura y hasta tu terquedad cuando te propones algo.",
+          yaw: -2.65, pitch: 0.44, color: "#fda4af", accent: "#fff1f2", rays: 12, rings: 1, style: "bloom"
+        },
+        {
+          title: "Nuestras noches hablando de todo",
+          msg: "Me fascina que contigo puedo hablar serio, bromear o quedarme en silencio y todo se siente bien.",
+          yaw: -2.05, pitch: 0.66, color: "#7dd3fc", accent: "#c4b5fd", rays: 4, rings: 2, style: "cross"
+        },
+        {
+          title: "La promesa del 14.06",
+          msg: "Seguimos eligiéndonos bonito, con calma y con ganas reales de construir lo nuestro.",
+          yaw: -1.45, pitch: 0.52, color: "#fef08a", accent: "#fb923c", rays: 8, rings: 2, style: "corona"
+        },
+        {
+          title: "Tu apoyo silencioso",
+          msg: "Gracias por estar ahí cuando no digo mucho pero igual necesito sentir que no estoy solo.",
+          yaw: -0.92, pitch: 0.74, color: "#e9d5ff", accent: "#f9a8d4", rays: 6, rings: 1, style: "orbit"
+        },
+        {
+          title: "Cuando te vea de frente",
+          msg: "El abrazo que te debo va a durar un buen rato, así que ve preparándote.",
+          yaw: -0.45, pitch: 0.40, color: "#fdba74", accent: "#fb7185", rays: 10, rings: 2, style: "bloom"
+        },
+        {
+          title: "Siempre tú",
+          msg: "Si pudiera pedir un deseo cada vez que cae una estrella fugaz, en todos estarías tú.",
+          yaw: 0.25, pitch: 0.88, color: "#fff1f2", accent: "#fde68a", rays: 12, rings: 2, style: "corona"
+        }
+      ];
 
-    // 3. Ritmo
-    const c3 = document.getElementById('c3'), x3 = c3.getContext('2d');
-    let rNotes = [{ y: 0 }], rScore = 0;
-    window.hitRhythm = () => {
-      const hit = rNotes.findIndex(n => Math.abs(n.y - 195) < 28);
-      if (hit >= 0) {
-        rScore += 10; rNotes.splice(hit, 1); beep(587);
-      } else {
-        rScore = Math.max(0, rScore - 2); beep(196);
-      }
-      document.getElementById('rScore').textContent = 'Puntos: ' + rScore;
-    };
-    window.addEventListener('keydown', e => {
-      if (e.code === 'Space' && document.getElementById('v3').classList.contains('active')) {
-        e.preventDefault(); hitRhythm();
-      }
-    });
-
-    // 4. Rebirth
-    let coins = 0, power = 1, rebirth = 1;
-    const renderEcon = () => {
-      document.getElementById('coins').textContent = coins;
-      document.getElementById('stats').textContent = `Poder: ${power} · Rebirth x${rebirth}`;
-    };
-    window.collect = () => { coins += power * rebirth; beep(440); renderEcon(); };
-    window.buyUpgrade = () => {
-      if (coins >= 10) { coins -= 10; power += 1; beep(523); renderEcon(); }
-    };
-    window.doRebirth = () => {
-      if (coins >= 50) { coins = 0; power = 1; rebirth += 1; beep(784); renderEcon(); }
-    };
-
-    // Loop único para canvases
-    function loop() {
-      t1 += 0.025;
-      // Canvas 1
-      const s = seasons[season];
-      x1.fillStyle = s.bg; x1.fillRect(0, 0, c1.width, c1.height);
-      x1.strokeStyle = s.dome; x1.lineWidth = 2;
-      x1.beginPath(); x1.arc(180, 155, 86, Math.PI, 0); x1.stroke();
-      x1.beginPath(); x1.ellipse(180, 155, 86, 20, 0, 0, Math.PI * 2); x1.stroke();
-      leaves.forEach(l => {
-        const px = 180 + Math.cos(l.a + t1) * l.r;
-        const py = 128 + l.y + Math.sin(l.a + t1) * 10;
-        x1.fillStyle = s.leaf;
-        x1.beginPath(); x1.arc(px, py, 3.2, 0, Math.PI * 2); x1.fill();
+      // Estrellas de fondo en coordenadas esféricas (yaw, pitch)
+      const bgStars = Array.from({ length: 320 }, (_, i) => {
+        const u = Math.random();
+        const v = Math.random();
+        return {
+          yaw: (u * 2 - 1) * Math.PI,
+          pitch: 0.08 + Math.pow(v, 0.7) * (Math.PI * 0.46),
+          size: 0.8 + (i % 4) * 0.55,
+          tw: Math.random() * Math.PI * 2,
+          spd: 0.02 + Math.random() * 0.04,
+          col: i % 5 === 0 ? "#fde68a" : (i % 7 === 0 ? "#bae6fd" : (i % 9 === 0 ? "#fbcfe8" : "#ffffff"))
+        };
       });
 
-      // Canvas 3
-      x3.fillStyle = '#140d18'; x3.fillRect(0, 0, c3.width, c3.height);
-      x3.strokeStyle = '#fde68a'; x3.lineWidth = 3;
-      x3.beginPath(); x3.moveTo(40, 195); x3.lineTo(280, 195); x3.stroke();
-      if (Math.random() < 0.022) rNotes.push({ y: -10 });
-      rNotes.forEach(n => {
-        n.y += 2.6;
-        x3.strokeStyle = '#fb7185'; x3.lineWidth = 4;
-        x3.beginPath(); x3.arc(160, n.y, 16, 0, Math.PI * 2); x3.stroke();
-      });
-      rNotes = rNotes.filter(n => n.y < 260);
+      // Constelaciones conectadas entre estrellas especiales
+      const CONSTELLATIONS = [
+        [0, 1, 2, 3],
+        [4, 5, 6],
+        [7, 8, 9, 10],
+        [0, 11, 5],
+        [3, 11, 8]
+      ];
 
-      requestAnimationFrame(loop);
-    }
-    loop();
+      // Partículas climáticas dentro de la cúpula
+      const weatherParticles = Array.from({ length: 56 }, (_, i) => ({
+        x: (Math.random() - 0.5) * 2,
+        y: Math.random(),
+        z: (Math.random() - 0.5) * 2,
+        spd: 0.0012 + Math.random() * 0.0024,
+        sway: Math.random() * Math.PI * 2,
+        size: 2.2 + (i % 4) * 1.2
+      }));
+
+      // Estrellas fugaces
+      const shootingStars = [];
+
+      let W = 0, H = 0, dpr = 1;
+      let started = false;
+      let worldTime = 60; // arrancamos de noche para lucir las estrellas de inmediato
+      let animT = 0;
+
+      // Cámara en primera persona
+      let yaw = 0.0, pitch = 0.46, targetYaw = 0.0, targetPitch = 0.46;
+      let zoom = 1.0, targetZoom = 1.0;
+      let dragging = false, lastX = 0, lastY = 0, moved = false;
+
+      // Estado de "Ver estrella"
+      let inspecting = false;
+      let selectedStar = 0;
+
+      // Audio sutil
+      let audioCtx = null, soundOn = true;
+      function ensureAudio() {
+        if (!soundOn) return null;
+        try {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+          return audioCtx;
+        } catch (_) { return null; }
+      }
+      function chime(freq = 523.25, dur = 0.65) {
+        const ac = ensureAudio();
+        if (!ac) return;
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.type = "triangle";
+        o.frequency.value = freq;
+        g.gain.setValueAtTime(0.0001, ac.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.055, ac.currentTime + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur);
+        o.connect(g); g.connect(ac.destination);
+        o.start(); o.stop(ac.currentTime + dur + 0.04);
+      }
+
+      function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        W = window.innerWidth;
+        H = window.innerHeight;
+        canvas.width = Math.floor(W * dpr);
+        canvas.height = Math.floor(H * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function hexToRgb(hex) {
+        const v = hex.replace("#", "");
+        return [parseInt(v.slice(0, 2), 16), parseInt(v.slice(2, 4), 16), parseInt(v.slice(4, 6), 16)];
+      }
+      function lerpColor(a, b, t) {
+        const c1 = hexToRgb(a), c2 = hexToRgb(b);
+        return `rgb(${Math.round(c1[0] + (c2[0] - c1[0]) * t)}, ${Math.round(c1[1] + (c2[1] - c1[1]) * t)}, ${Math.round(c1[2] + (c2[2] - c1[2]) * t)})`;
+      }
+
+      function wrapAngle(a) {
+        while (a > Math.PI) a -= Math.PI * 2;
+        while (a < -Math.PI) a += Math.PI * 2;
+        return a;
+      }
+
+      // Proyección de un punto en la esfera celeste relativa a la cámara
+      function projectSky(sYaw, sPitch) {
+        const cy = Math.cos(yaw), sy = Math.sin(yaw);
+        const cp = Math.cos(pitch), sp = Math.sin(pitch);
+
+        // Vector en mundo
+        const wx = Math.cos(sPitch) * Math.sin(sYaw);
+        const wy = Math.sin(sPitch);
+        const wz = Math.cos(sPitch) * Math.cos(sYaw);
+
+        // Rotar por -yaw
+        const x1 = wx * cy - wz * sy;
+        const z1 = wx * sy + wz * cy;
+        // Rotar por -pitch
+        const y2 = wy * cp - z1 * sp;
+        const z2 = wy * sp + z1 * cp;
+
+        if (z2 <= 0.12) return null;
+        const fov = Math.min(W, H) * 0.72 * zoom;
+        return {
+          x: W * 0.5 + (x1 / z2) * fov,
+          y: H * 0.5 - (y2 / z2) * fov,
+          z: z2
+        };
+      }
+
+      function findNearestSpecialStar() {
+        let bestIdx = 0, bestDist = Infinity;
+        SPECIAL_STARS.forEach((s, i) => {
+          const dy = wrapAngle(s.yaw - yaw);
+          const dp = s.pitch - pitch;
+          const d = Math.hypot(dy, dp);
+          if (d < bestDist) { bestDist = d; bestIdx = i; }
+        });
+        return bestIdx;
+      }
+
+      function openStar(idx) {
+        selectedStar = (idx + SPECIAL_STARS.length) % SPECIAL_STARS.length;
+        const s = SPECIAL_STARS[selectedStar];
+        inspecting = true;
+        targetYaw = s.yaw;
+        targetPitch = s.pitch;
+        targetZoom = 2.05;
+        starTag.textContent = `Estrella ${selectedStar + 1} / ${SPECIAL_STARS.length}`;
+        starTitle.textContent = s.title;
+        starMsg.textContent = s.msg;
+        starCard.classList.add("show");
+        starBar.style.display = "none";
+        chime(440 + (selectedStar % 6) * 75, 0.8);
+      }
+
+      function closeStar() {
+        inspecting = false;
+        targetZoom = 1.0;
+        starCard.classList.remove("show");
+        starBar.style.display = "inline-flex";
+      }
+
+      function drawUniqueStarOverlay(s, cx, cy, scale) {
+        ctx.save();
+        ctx.translate(cx, cy);
+
+        // Aura suave
+        const aura = ctx.createRadialGradient(0, 0, 4, 0, 0, 74 * scale);
+        aura.addColorStop(0, s.color);
+        aura.addColorStop(0.35, s.accent + "88");
+        aura.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(0, 0, 74 * scale, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Anillos orbitales únicos
+        for (let r = 0; r < s.rings; r++) {
+          ctx.save();
+          ctx.rotate(animT * 0.015 * (r % 2 === 0 ? 1 : -1) + r * 0.9);
+          ctx.strokeStyle = r === 0 ? s.accent : s.color;
+          ctx.globalAlpha = 0.7;
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, (28 + r * 14) * scale, (11 + r * 6) * scale, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Rayos únicos
+        ctx.strokeStyle = s.color;
+        ctx.lineCap = "round";
+        for (let i = 0; i < s.rays; i++) {
+          const ang = (i / s.rays) * Math.PI * 2 + animT * 0.008;
+          const long = (i % 2 === 0 ? 44 : 26) * scale;
+          ctx.globalAlpha = i % 2 === 0 ? 0.95 : 0.65;
+          ctx.lineWidth = i % 2 === 0 ? 2.4 : 1.3;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(ang) * 6 * scale, Math.sin(ang) * 6 * scale);
+          ctx.lineTo(Math.cos(ang) * long, Math.sin(ang) * long);
+          ctx.stroke();
+        }
+
+        // Núcleo brillante
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(0, 0, 8.5 * scale, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawDomeFrame(season, dayFactor) {
+        ctx.save();
+        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = season.rib;
+
+        // Costillas meridianas de la cúpula
+        const ribs = 12;
+        for (let i = 0; i < ribs; i++) {
+          const rYaw = (i / ribs) * Math.PI * 2 - Math.PI;
+          let startedPath = false;
+          ctx.beginPath();
+          for (let p = 0; p <= 16; p++) {
+            const pt = projectSky(rYaw, (p / 16) * (Math.PI * 0.5));
+            if (!pt) { startedPath = false; continue; }
+            if (!startedPath) { ctx.moveTo(pt.x, pt.y); startedPath = true; }
+            else ctx.lineTo(pt.x, pt.y);
+          }
+          ctx.stroke();
+        }
+
+        // Anillos de latitud de la cúpula
+        const rings = [0.06, 0.35, 0.72, 1.08];
+        rings.forEach(lat => {
+          let startedPath = false;
+          ctx.beginPath();
+          for (let s = 0; s <= 40; s++) {
+            const pt = projectSky((s / 40) * Math.PI * 2 - Math.PI, lat);
+            if (!pt) { startedPath = false; continue; }
+            if (!startedPath) { ctx.moveTo(pt.x, pt.y); startedPath = true; }
+            else ctx.lineTo(pt.x, pt.y);
+          }
+          ctx.stroke();
+        });
+
+        // Base circular / piso interior visible al mirar hacia abajo
+        const hor = projectSky(yaw, 0.04);
+        if (hor) {
+          const floorY = Math.min(H, Math.max(H * 0.55, hor.y));
+          const fg = ctx.createLinearGradient(0, floorY, 0, H);
+          fg.addColorStop(0, lerpColor(season.groundNight, season.groundDay, dayFactor));
+          fg.addColorStop(1, "#07050c");
+          ctx.fillStyle = fg;
+          ctx.fillRect(0, floorY, W, H - floorY);
+        }
+        ctx.restore();
+      }
+
+      function formatMMSS(sec) {
+        const s = Math.max(0, Math.ceil(sec));
+        return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+      }
+
+      function draw() {
+        animT++;
+        if (started) worldTime += 1 / 60;
+
+        // Ciclo estación (2 min c/u)
+        const seasonIdx = Math.floor(worldTime / SEASON_DURATION) % SEASONS.length;
+        const season = SEASONS[seasonIdx];
+
+        // Ciclo día (1 min) / noche (1 min)
+        const cyclePos = worldTime % CYCLE_DURATION;
+        const isDay = cyclePos < DAY_DURATION;
+        // Transición suave (0 = noche, 1 = día)
+        let dayFactor = 0;
+        if (cyclePos < 10) dayFactor = cyclePos / 10;
+        else if (cyclePos < DAY_DURATION - 10) dayFactor = 1;
+        else if (cyclePos < DAY_DURATION) dayFactor = (DAY_DURATION - cyclePos) / 10;
+        else dayFactor = 0;
+
+        const remainingPhase = isDay ? DAY_DURATION - cyclePos : CYCLE_DURATION - cyclePos;
+        seasonBadge.textContent = season.name;
+        phaseBadge.textContent = isDay ? "Día" : "Noche";
+        timerBadge.textContent = formatMMSS(remainingPhase);
+
+        // Suavizado de cámara
+        yaw += wrapAngle(targetYaw - yaw) * 0.1;
+        pitch += (targetPitch - pitch) * 0.1;
+        zoom += (targetZoom - zoom) * 0.09;
+
+        // Cielo gradiente
+        const sky = ctx.createLinearGradient(0, 0, 0, H);
+        sky.addColorStop(0, lerpColor(season.skyNightTop, season.skyDayTop, dayFactor));
+        sky.addColorStop(1, lerpColor(season.skyNightBot, season.skyDayBot, dayFactor));
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, W, H);
+
+        // Sol o Luna según el ciclo
+        const orbYaw = (cyclePos / CYCLE_DURATION) * Math.PI * 2 - Math.PI;
+        const orbPitch = 0.25 + Math.sin((cyclePos / CYCLE_DURATION) * Math.PI) * 0.72;
+        const orbPt = projectSky(orbYaw, orbPitch);
+        if (orbPt) {
+          const r = (isDay ? 28 : 22) * zoom;
+          const og = ctx.createRadialGradient(orbPt.x, orbPt.y, 2, orbPt.x, orbPt.y, r * 2.8);
+          og.addColorStop(0, isDay ? "rgba(255,248,200,0.95)" : "rgba(241,245,249,0.92)");
+          og.addColorStop(0.4, isDay ? "rgba(253,224,71,0.35)" : "rgba(186,230,253,0.22)");
+          og.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = og;
+          ctx.beginPath(); ctx.arc(orbPt.x, orbPt.y, r * 2.8, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = isDay ? "#fef9c3" : "#f1f5f9";
+          ctx.beginPath(); ctx.arc(orbPt.x, orbPt.y, r * 0.65, 0, Math.PI * 2); ctx.fill();
+        }
+
+        // Visibilidad de estrellas (muy brillantes de noche, tenues al amanecer/atardecer)
+        const starVis = Math.max(0.18, 1 - dayFactor * 0.85);
+
+        // Estrellas de fondo
+        ctx.save();
+        for (const s of bgStars) {
+          const pt = projectSky(s.yaw, s.pitch);
+          if (!pt) continue;
+          const tw = 0.55 + 0.45 * Math.sin(animT * s.spd + s.tw);
+          ctx.globalAlpha = starVis * tw;
+          ctx.fillStyle = s.col;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, s.size * (0.7 + zoom * 0.35), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // Constelaciones
+        ctx.save();
+        ctx.strokeStyle = `rgba(253, 230, 138, ${(starVis * 0.48).toFixed(2)})`;
+        ctx.lineWidth = 1.25;
+        for (const chain of CONSTELLATIONS) {
+          ctx.beginPath();
+          let first = true;
+          for (const idx of chain) {
+            const sp = SPECIAL_STARS[idx];
+            const pt = projectSky(sp.yaw, sp.pitch);
+            if (!pt) { first = true; continue; }
+            if (first) { ctx.moveTo(pt.x, pt.y); first = false; }
+            else ctx.lineTo(pt.x, pt.y);
+          }
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Estrellas fugaces
+        if (Math.random() < (isDay ? 0.002 : 0.014)) {
+          shootingStars.push({
+            yaw: (Math.random() * 2 - 1) * Math.PI,
+            pitch: 0.45 + Math.random() * 0.45,
+            vy: -0.007 - Math.random() * 0.006,
+            vx: 0.012 + Math.random() * 0.012,
+            life: 1
+          });
+        }
+        for (let i = shootingStars.length - 1; i >= 0; i--) {
+          const st = shootingStars[i];
+          const p1 = projectSky(st.yaw, st.pitch);
+          st.yaw += st.vx;
+          st.pitch += st.vy;
+          st.life -= 0.022;
+          const p2 = projectSky(st.yaw, st.pitch);
+          if (p1 && p2 && st.life > 0) {
+            const sg = ctx.createLinearGradient(p1.x, p1.y, p2.x, p2.y);
+            sg.addColorStop(0, "rgba(255,255,255,0)");
+            sg.addColorStop(1, `rgba(254,240,138,${(st.life * starVis).toFixed(2)})`);
+            ctx.strokeStyle = sg;
+            ctx.lineWidth = 2.4;
+            ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+          }
+          if (st.life <= 0) shootingStars.splice(i, 1);
+        }
+
+        // Estrellas especiales interactivas
+        SPECIAL_STARS.forEach((s, idx) => {
+          const pt = projectSky(s.yaw, s.pitch);
+          if (!pt) return;
+          const isSel = inspecting && idx === selectedStar;
+          const pulse = 0.85 + 0.15 * Math.sin(animT * 0.06 + idx);
+          if (isSel) {
+            drawUniqueStarOverlay(s, pt.x, pt.y, 1.15 * pulse);
+          } else {
+            ctx.save();
+            ctx.globalAlpha = Math.max(0.45, starVis);
+            const g = ctx.createRadialGradient(pt.x, pt.y, 1, pt.x, pt.y, 18 * pulse);
+            g.addColorStop(0, s.color);
+            g.addColorStop(0.4, s.accent + "66");
+            g.addColorStop(1, "rgba(0,0,0,0)");
+            ctx.fillStyle = g;
+            ctx.beginPath(); ctx.arc(pt.x, pt.y, 18 * pulse, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = "#fff";
+            ctx.beginPath(); ctx.arc(pt.x, pt.y, 3.6 * pulse, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+          }
+        });
+
+        // Estructura de la cúpula
+        drawDomeFrame(season, dayFactor);
+
+        // Clima / partículas de la estación
+        ctx.save();
+        for (let i = 0; i < season.pCount; i++) {
+          const p = weatherParticles[i];
+          if (season.pType === "firefly") {
+            p.y += Math.sin(animT * 0.03 + p.sway) * 0.0012;
+            p.x += Math.cos(animT * 0.02 + p.sway) * 0.001;
+          } else {
+            p.y += p.spd * (season.pType === "snow" ? 1.2 : 0.85);
+            p.x += Math.sin(animT * 0.025 + p.sway) * 0.0018;
+            if (p.y > 1.05) { p.y = -0.05; p.x = (Math.random() - 0.5) * 2; }
+          }
+          const px = (p.x * 0.5 + 0.5) * W;
+          const py = p.y * H;
+          ctx.fillStyle = season.particle;
+          ctx.beginPath();
+          ctx.arc(px, py, p.size * (season.pType === "snow" ? 0.75 : 1), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        requestAnimationFrame(draw);
+      }
+
+      // Controles en primera persona (arrastrar para mirar 360°)
+      canvas.addEventListener("pointerdown", (e) => {
+        if (!started || inspecting) return;
+        dragging = true;
+        moved = false;
+        lastX = e.clientX;
+        lastY = e.clientY;
+      });
+
+      canvas.addEventListener("pointermove", (e) => {
+        if (!dragging || inspecting) return;
+        const dx = e.clientX - lastX;
+        const dy = e.clientY - lastY;
+        if (Math.hypot(dx, dy) > 4) moved = true;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        targetYaw = wrapAngle(targetYaw - dx * 0.0055);
+        targetPitch = Math.max(0.08, Math.min(1.25, targetPitch + dy * 0.0045));
+      });
+
+      window.addEventListener("pointerup", (e) => {
+        if (!dragging) return;
+        dragging = false;
+        if (moved || inspecting) return;
+        // Toque directo en una estrella especial
+        const rect = canvas.getBoundingClientRect();
+        const x = e.clientX - rect.left, y = e.clientY - rect.top;
+        for (let i = 0; i < SPECIAL_STARS.length; i++) {
+          const pt = projectSky(SPECIAL_STARS[i].yaw, SPECIAL_STARS[i].pitch);
+          if (pt && Math.hypot(x - pt.x, y - pt.y) < 28) {
+            openStar(i);
+            break;
+          }
+        }
+      });
+
+      enterBtn.addEventListener("click", () => {
+        started = true;
+        intro.classList.add("gone");
+        chime(523.25, 0.7);
+      });
+
+      viewStarBtn.addEventListener("click", () => openStar(findNearestSpecialStar()));
+      prevStarBtn.addEventListener("click", () => openStar(selectedStar - 1));
+      nextStarBtn.addEventListener("click", () => openStar(selectedStar + 1));
+      closeStarBtn.addEventListener("click", closeStar);
+
+      soundBtn.addEventListener("click", () => {
+        soundOn = !soundOn;
+        soundBtn.textContent = soundOn ? "🔊" : "🔇";
+        if (soundOn) chime(659.25, 0.3);
+      });
+
+      window.addEventListener("resize", resize);
+      resize();
+      draw();
+    })();
   </script>
 </body>
 </html>
