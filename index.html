@@ -338,13 +338,11 @@
       sunLight.position.set(24, 38, 18);
       scene.add(sunLight);
 
-      // Dos estanques circulares separados en los lados y un río recto/suave entre ellos
       const POND_A = { x: -16, z: -10, r: 6.5 };
       const POND_B = { x: 16, z: 10, r: 6.5 };
-      const BRIDGE_HALF_W = 3.2, BRIDGE_HALF_Z = 4.6;
+      const BRIDGE_HALF_W = 3.2, BRIDGE_HALF_Z = 5.4;
 
       function distToRiverSegment(x, z) {
-        // Segmento desde POND_A a POND_B
         const ax = POND_A.x, az = POND_A.z, bx = POND_B.x, bz = POND_B.z;
         const abx = bx - ax, abz = bz - az;
         const t = Math.max(0, Math.min(1, ((x - ax) * abx + (z - az) * abz) / (abx * abx + abz * abz)));
@@ -356,6 +354,14 @@
         if (Math.hypot(x - POND_B.x, z - POND_B.z) < POND_B.r) return true;
         if (distToRiverSegment(x, z) < 2.2) return true;
         return false;
+      }
+
+      function isDryLand(x, z, pad = 2.0) {
+        if (Math.hypot(x - POND_A.x, z - POND_A.z) < POND_A.r + pad) return false;
+        if (Math.hypot(x - POND_B.x, z - POND_B.z) < POND_B.r + pad) return false;
+        if (distToRiverSegment(x, z) < 2.6 + pad) return false;
+        if (terrainHeight(x, z) <= WATER_LEVEL + 0.35) return false;
+        return true;
       }
 
       function isOnBridge(x, z) {
@@ -403,59 +409,98 @@
       const domeMat = new THREE.LineBasicMaterial({ color: 0xffd6e7, transparent: true, opacity: 0.22 });
       scene.add(new THREE.LineSegments(new THREE.WireframeGeometry(domeGeo), domeMat));
 
-      // Puente peatonal sólido conectando ambas orillas en el centro
+      // Puente arqueado real con estribos apoyados en tierra
       const bridgeGroup = new THREE.Group();
       const woodMat = new THREE.MeshStandardMaterial({ color: 0x7c4d2b, roughness: 0.85 });
       const railMat = new THREE.MeshStandardMaterial({ color: 0x57341b, roughness: 0.9 });
-      const bridgeY = WATER_LEVEL + 1.15;
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(BRIDGE_HALF_W * 2, 0.28, BRIDGE_HALF_Z * 2), woodMat);
-      deck.position.set(0, bridgeY, 0);
-      bridgeGroup.add(deck);
-      for (const sx of [-BRIDGE_HALF_W + 0.15, BRIDGE_HALF_W - 0.15]) {
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, BRIDGE_HALF_Z * 2), railMat);
-        rail.position.set(sx, bridgeY + 0.88, 0);
-        bridgeGroup.add(rail);
-        for (let z = -BRIDGE_HALF_Z + 0.5; z <= BRIDGE_HALF_Z - 0.5; z += 1.5) {
-          const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.96, 0.16), railMat);
-          post.position.set(sx, bridgeY + 0.45, z);
-          bridgeGroup.add(post);
+      const archSegs = 14;
+      const bridgeSpan = BRIDGE_HALF_Z * 2;
+      const bridgeBaseY = WATER_LEVEL + 0.85;
+      const bridgeArchH = 1.15;
+
+      function bridgeYAt(z) {
+        const t = Math.max(-1, Math.min(1, z / BRIDGE_HALF_Z));
+        return bridgeBaseY + (1 - t * t) * bridgeArchH;
+      }
+
+      for (let i = 0; i < archSegs; i++) {
+        const z0 = -BRIDGE_HALF_Z + (i / archSegs) * bridgeSpan;
+        const z1 = -BRIDGE_HALF_Z + ((i + 1) / archSegs) * bridgeSpan;
+        const zm = (z0 + z1) * 0.5;
+        const y0 = bridgeYAt(z0), y1 = bridgeYAt(z1), ym = bridgeYAt(zm);
+        const segLen = Math.hypot(z1 - z0, y1 - y0) + 0.08;
+        const slope = -Math.atan2(y1 - y0, z1 - z0);
+
+        const plank = new THREE.Mesh(new THREE.BoxGeometry(BRIDGE_HALF_W * 2, 0.22, segLen), woodMat);
+        plank.position.set(0, ym, zm);
+        plank.rotation.x = slope;
+        bridgeGroup.add(plank);
+
+        // Costilla inferior del arco
+        const rib = new THREE.Mesh(new THREE.BoxGeometry(BRIDGE_HALF_W * 1.85, 0.16, segLen * 0.9), railMat);
+        rib.position.set(0, ym - 0.2, zm);
+        rib.rotation.x = slope;
+        bridgeGroup.add(rib);
+
+        for (const sx of [-BRIDGE_HALF_W + 0.18, BRIDGE_HALF_W - 0.18]) {
+          if (i % 2 === 0) {
+            const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.95, 0.16), railMat);
+            post.position.set(sx, y0 + 0.44, z0);
+            bridgeGroup.add(post);
+          }
+          const rSeg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, segLen + 0.06), railMat);
+          rSeg.position.set(sx, ym + 0.88, zm);
+          rSeg.rotation.x = slope;
+          bridgeGroup.add(rSeg);
         }
+      }
+
+      // Estribos en ambos extremos anclados bajo el suelo
+      for (const endZ of [-BRIDGE_HALF_Z + 0.25, BRIDGE_HALF_Z - 0.25]) {
+        const groundEndY = terrainHeight(0, endZ);
+        const topEndY = bridgeYAt(endZ);
+        const pierH = Math.max(0.8, topEndY - groundEndY + 0.9);
+        const pier = new THREE.Mesh(new THREE.BoxGeometry(BRIDGE_HALF_W * 2.05, pierH, 0.65), railMat);
+        pier.position.set(0, topEndY - pierH * 0.5 + 0.15, endZ);
+        bridgeGroup.add(pier);
       }
       scene.add(bridgeGroup);
 
-      // Camino de piedras desde el spawn (0, 12) hasta el puente y más allá
+      // Camino de piedras desde el spawn hasta el puente
       const stoneMat = new THREE.MeshStandardMaterial({ color: 0xc2b5a3, roughness: 0.88 });
       for (let z = -18; z <= 18; z += 1.8) {
-        if (Math.abs(z) <= BRIDGE_HALF_Z) continue;
+        if (Math.abs(z) <= BRIDGE_HALF_Z + 0.4) continue;
         const x = Math.sin(z * 0.16) * 0.7;
+        if (!isDryLand(x, z, 0.6)) continue;
         const y = terrainHeight(x, z);
-        if (y < WATER_LEVEL) continue;
         const stone = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.72, 0.18, 8), stoneMat);
         stone.position.set(x, y + 0.04, z);
         scene.add(stone);
       }
 
-      // Vallas conectadas con travesaños alrededor de ambos estanques (dejando hueco para el río)
+      // Vallas ancladas a la tierra alrededor de ambos estanques
       const fenceMat = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.85 });
       for (const pond of [POND_A, POND_B]) {
-        const segs = 22;
+        const segs = 24;
         for (let i = 0; i < segs; i++) {
           const a1 = (i / segs) * Math.PI * 2;
           const a2 = ((i + 1) / segs) * Math.PI * 2;
-          const x1 = pond.x + Math.cos(a1) * (pond.r + 1.1);
-          const z1 = pond.z + Math.sin(a1) * (pond.r + 1.1);
-          const x2 = pond.x + Math.cos(a2) * (pond.r + 1.1);
-          const z2 = pond.z + Math.sin(a2) * (pond.r + 1.1);
+          const rFence = pond.r + 1.25;
+          const x1 = pond.x + Math.cos(a1) * rFence, z1 = pond.z + Math.sin(a1) * rFence;
+          const x2 = pond.x + Math.cos(a2) * rFence, z2 = pond.z + Math.sin(a2) * rFence;
           if (isOnBridge(x1, z1) || isOnBridge(x2, z2)) continue;
-          const y1 = Math.max(WATER_LEVEL + 0.15, terrainHeight(x1, z1));
-          const y2 = Math.max(WATER_LEVEL + 0.15, terrainHeight(x2, z2));
+          if (distToRiverSegment(x1, z1) < 3.4 || distToRiverSegment(x2, z2) < 3.4) continue;
+          const y1 = terrainHeight(x1, z1), y2 = terrainHeight(x2, z2);
+          if (y1 < WATER_LEVEL + 0.1 || y2 < WATER_LEVEL + 0.1) continue;
 
-          const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.85, 0.16), fenceMat);
-          p1.position.set(x1, y1 + 0.4, z1);
+          const postH = 1.15;
+          const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.16, postH, 0.16), fenceMat);
+          p1.position.set(x1, y1 + postH * 0.5 - 0.3, z1);
           scene.add(p1);
 
-          const mx = (x1 + x2) * 0.5, my = (y1 + y2) * 0.5 + 0.55, mz = (z1 + z2) * 0.5;
-          const len = Math.hypot(x2 - x1, z2 - z1);
+          const mx = (x1 + x2) * 0.5, mz = (z1 + z2) * 0.5;
+          const my = terrainHeight(mx, mz) + 0.58;
+          const len = Math.hypot(x2 - x1, z2 - z1) + 0.08;
           const bar = new THREE.Mesh(new THREE.BoxGeometry(len, 0.1, 0.08), fenceMat);
           bar.position.set(mx, my, mz);
           bar.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
@@ -463,7 +508,7 @@
         }
       }
 
-      // 4 arquetipos de árboles bien anclados al suelo
+      // 4 arquetipos de árboles estrictamente en tierra firme
       const canopyMeshes = [];
       const colliders = [];
       const trunkMat = new THREE.MeshStandardMaterial({ color: 0x573a27, roughness: 0.95 });
@@ -475,27 +520,27 @@
         canopyMeshes.push(cMat);
 
         if (kind === 0) {
-          const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.34, 4.9, 8), trunkMat);
-          tr.position.y = 2.1; g.add(tr);
+          const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.34, 5.2, 8), trunkMat);
+          tr.position.y = 2.2; g.add(tr);
           [[3.2, 1.9, 2.3], [4.6, 1.45, 2.0], [5.8, 0.95, 1.6]].forEach(([y, r, h]) => {
             const c = new THREE.Mesh(new THREE.ConeGeometry(r, h, 8), cMat);
             c.position.y = y; g.add(c);
           });
         } else if (kind === 1) {
-          const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.44, 3.6, 8), trunkMat);
-          tr.position.y = 1.45; g.add(tr);
+          const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.44, 3.8, 8), trunkMat);
+          tr.position.y = 1.5; g.add(tr);
           [[0, 3.6, 1.95], [-1.1, 3.2, 1.3], [1.1, 3.3, 1.35], [0.2, 4.5, 1.25]].forEach(([x, y, r]) => {
             const p = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), cMat);
             p.position.set(x, y, x * 0.25); g.add(p);
           });
         } else if (kind === 2) {
-          const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.32, 4.4, 8), trunkMat);
-          tr.position.y = 1.85; g.add(tr);
+          const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.32, 4.6, 8), trunkMat);
+          tr.position.y = 1.9; g.add(tr);
           const p = new THREE.Mesh(new THREE.SphereGeometry(1.45, 12, 10), cMat);
           p.scale.set(0.95, 1.65, 0.95); p.position.y = 4.8; g.add(p);
         } else {
-          const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.38, 3.9, 8), trunkMat);
-          tr.position.y = 1.6; g.add(tr);
+          const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.38, 4.1, 8), trunkMat);
+          tr.position.y = 1.65; g.add(tr);
           for (let k = 0; k < 5; k++) {
             const a = (k / 5) * Math.PI * 2;
             const p = new THREE.Mesh(new THREE.SphereGeometry(1.2, 10, 8), cMat);
@@ -507,32 +552,32 @@
       }
 
       const treeAnchors = [];
-      for (let i = 0; i < 36; i++) {
-        const a = (i / 36) * Math.PI * 2 + (i % 3) * 0.1;
-        const r = 12 + (i % 4) * 6.5;
+      for (let i = 0; i < 48; i++) {
+        const a = (i / 48) * Math.PI * 2 + (i % 3) * 0.08;
+        const r = 11 + (i % 4) * 6.8;
         const x = Math.cos(a) * r, z = Math.sin(a) * r;
-        if (isWaterAt(x, z) || isOnBridge(x, z) || Math.abs(x) < 3.2) continue;
+        if (isOnBridge(x, z) || Math.abs(x) < 4.4 || !isDryLand(x, z, 3.4)) continue;
         const y = terrainHeight(x, z);
         const tree = buildTree(i % 4, i % 4);
-        tree.position.set(x, y - 0.45, z); // anclado bajo el suelo para evitar flotación
-        const sc = 0.9 + (i % 3) * 0.18;
+        tree.position.set(x, y - 0.55, z);
+        const sc = 0.9 + (i % 3) * 0.16;
         tree.scale.setScalar(sc);
         scene.add(tree);
         colliders.push({ x, z, r: 0.85 * sc });
         treeAnchors.push({ x, y, z });
       }
 
-      // Arbustos con luz verde muy disimulada + luciérnagas redondas nocturnas
+      // Arbustos estrictamente en tierra firme + luciérnagas
       const bushMat = new THREE.MeshStandardMaterial({ color: 0x2e6f40, emissive: 0x16a34a, emissiveIntensity: 0.14, roughness: 0.9 });
       const bushAnchors = [];
-      for (let i = 0; i < 18; i++) {
-        const a = (i / 18) * Math.PI * 2 + 0.25;
-        const r = 7.5 + (i % 3) * 5.4;
+      for (let i = 0; i < 28; i++) {
+        const a = (i / 28) * Math.PI * 2 + 0.22;
+        const r = 7.5 + (i % 3) * 5.6;
         const x = Math.cos(a) * r, z = Math.sin(a) * r;
-        if (isWaterAt(x, z) || isOnBridge(x, z)) continue;
+        if (isOnBridge(x, z) || Math.abs(x) < 4.2 || !isDryLand(x, z, 2.8)) continue;
         const y = terrainHeight(x, z);
-        const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.8, 1), bushMat);
-        bush.position.set(x, y + 0.22, z); bush.scale.y = 0.65;
+        const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.75, 1), bushMat);
+        bush.position.set(x, y + 0.15, z); bush.scale.y = 0.65;
         scene.add(bush);
         bushAnchors.push({ x, y, z });
       }
@@ -541,10 +586,10 @@
       const ffCount = 72;
       const ffArr = new Float32Array(ffCount * 3);
       for (let i = 0; i < ffCount; i++) {
-        const b = bushAnchors[i % Math.max(1, bushAnchors.length)] || { x: 0, y: 0, z: 0 };
-        ffArr[i * 3] = b.x + (Math.random() - 0.5) * 2.2;
+        const b = bushAnchors[i % Math.max(1, bushAnchors.length)] || { x: 0, y: 0.5, z: 12 };
+        ffArr[i * 3] = b.x + (Math.random() - 0.5) * 2.0;
         ffArr[i * 3 + 1] = b.y + 0.6 + Math.random() * 1.4;
-        ffArr[i * 3 + 2] = b.z + (Math.random() - 0.5) * 2.2;
+        ffArr[i * 3 + 2] = b.z + (Math.random() - 0.5) * 2.0;
       }
       fireflyGeo.setAttribute("position", new THREE.BufferAttribute(ffArr, 3));
       const fireflyMat = new THREE.PointsMaterial({ map: fireflyTex, color: 0x86efac, size: 0.75, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
@@ -556,8 +601,8 @@
       for (let i = 0; i < 18; i++) {
         const pond = i % 2 === 0 ? POND_A : POND_B;
         const a = (i / 18) * Math.PI * 2;
-        const rad = 1.6 + (i % 3) * 1.25;
-        const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.58, 0.05, 14, 1, false, 0, Math.PI * 1.75), lilyMat);
+        const rad = 1.6 + (i % 3) * 1.2;
+        const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.05, 14, 1, false, 0, Math.PI * 1.75), lilyMat);
         pad.position.set(pond.x + Math.cos(a) * rad, WATER_LEVEL + 0.05, pond.z + Math.sin(a) * rad);
         pad.rotation.y = a;
         scene.add(pad);
@@ -568,7 +613,7 @@
         }
       }
 
-      // Patos sobre el agua
+      // Patos en el interior del agua (nunca tocan orilla)
       const ducks = [];
       const duckBodyMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 });
       const duckHeadMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.4 });
@@ -583,10 +628,10 @@
         beak.rotation.z = -Math.PI / 2; beak.position.set(0.56, 0.22, 0);
         dg.add(body, head, beak);
         scene.add(dg);
-        ducks.push({ g: dg, pond: i % 2 === 0 ? POND_A : POND_B, angle: i * 1.1, radius: 1.9 + (i % 2) * 1.3, speed: 0.22 + (i % 3) * 0.04 });
+        ducks.push({ g: dg, pond: i % 2 === 0 ? POND_A : POND_B, angle: i * 1.1, radius: 1.8 + (i % 2) * 1.1, speed: 0.22 + (i % 3) * 0.04 });
       }
 
-      // Estrellas de fondo suaves
+      // Estrellas de fondo
       const starGeo = new THREE.BufferGeometry();
       const sArr = new Float32Array(950 * 3);
       for (let i = 0; i < 950; i++) {
@@ -599,11 +644,18 @@
       const starMat = new THREE.PointsMaterial({ map: glowTex, color: 0xffffff, size: 1.85, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending });
       scene.add(new THREE.Points(starGeo, starMat));
 
-      // Estrellas especiales
-      const specialStarMeshes = SPECIAL_STARS.map(s => {
+      // Estrellas especiales clicables
+      const pickableStars = [];
+      const specialStarMeshes = SPECIAL_STARS.map((s, idx) => {
         const r = 74, g = new THREE.Group();
         g.position.set(Math.cos(s.pitch)*Math.sin(s.yaw)*r, Math.sin(s.pitch)*r, Math.cos(s.pitch)*Math.cos(s.yaw)*r);
-        g.add(new THREE.Mesh(new THREE.OctahedronGeometry(1.15, 0), new THREE.MeshBasicMaterial({ color: s.color })));
+        const core = new THREE.Mesh(new THREE.OctahedronGeometry(1.35, 0), new THREE.MeshBasicMaterial({ color: s.color }));
+        core.userData.starIdx = idx;
+        pickableStars.push(core);
+        const hitSphere = new THREE.Mesh(new THREE.SphereGeometry(3.4, 8, 8), new THREE.MeshBasicMaterial({ visible: false }));
+        hitSphere.userData.starIdx = idx;
+        pickableStars.push(hitSphere);
+        g.add(core, hitSphere);
         g.add(new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.12, 8, 28), new THREE.MeshBasicMaterial({ color: s.color, transparent: true, opacity: 0.75 })));
         const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: s.color, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending }));
         sprite.scale.set(7.5, 7.5, 1);
@@ -612,12 +664,12 @@
         return g;
       });
 
-      // Hojas de Otoño nacidas cerca de las copas
+      // Hojas de Otoño
       const leafGeo = new THREE.BufferGeometry();
       const leafCount = 80;
       const leafArr = new Float32Array(leafCount * 3);
       for (let i = 0; i < leafCount; i++) {
-        const ta = treeAnchors[i % Math.max(1, treeAnchors.length)] || { x: 0, y: 3, z: 0 };
+        const ta = treeAnchors[i % Math.max(1, treeAnchors.length)] || { x: 0, y: 3, z: 12 };
         leafArr[i * 3] = ta.x + (Math.random() - 0.5) * 3.5;
         leafArr[i * 3 + 1] = ta.y + 2.5 + Math.random() * 2.5;
         leafArr[i * 3 + 2] = ta.z + (Math.random() - 0.5) * 3.5;
@@ -627,7 +679,7 @@
       autumnLeaves.visible = false;
       scene.add(autumnLeaves);
 
-      // Estrella fugaz protagonista (estela multicapa + halo + chispas)
+      // Estrella fugaz protagonista
       const meteorGroup = new THREE.Group();
       const mCore = new THREE.Mesh(new THREE.SphereGeometry(1.1, 18, 18), new THREE.MeshBasicMaterial({ color: 0xffffff }));
       const mHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xfde68a, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending }));
@@ -649,14 +701,16 @@
 
       // Estado
       let started = false, worldTime = 60;
-      let px = 0, pz = 12; // Tierra firme garantizada
+      let px = 0, pz = 12;
       let yaw = 0, pitch = 0.24, targetYaw = 0, targetPitch = 0.24;
       let fov = 65, targetFov = 65;
       let inspecting = false, selectedStar = 0, followMeteor = false;
 
       let joyActive = false, joyId = null, joyX = 0, joyY = 0;
       const keys = {};
-      let dragging = false, lastX = 0, lastY = 0;
+      let dragging = false, moved = false, lastX = 0, lastY = 0;
+      const raycaster = new THREE.Raycaster();
+      const pointerNDC = new THREE.Vector2();
 
       let meteorCooldown = 36 + Math.random() * 28;
       let meteorState = "idle", meteorTimer = 0, meteorMsgIdx = 0;
@@ -766,7 +820,6 @@
               }
             }
 
-            // Pared invisible de agua: bloquea estanques y río salvo sobre el puente
             if (!isOnBridge(nextX, nextZ) && isWaterAt(nextX, nextZ)) {
               nextX = px; nextZ = pz;
             }
@@ -788,9 +841,7 @@
               const mr = 78;
               meteorGroup.position.set(Math.cos(mPitch)*Math.sin(mYaw)*mr, Math.sin(mPitch)*mr, Math.cos(mPitch)*Math.cos(mYaw)*mr);
               if (prevPos.lengthSq() > 0.1) meteorGroup.lookAt(meteorGroup.position.clone().add(meteorGroup.position.clone().sub(prevPos)));
-              trailSegs.forEach((seg, i) => {
-                seg.rotation.z = worldTime * 4 + i;
-              });
+              trailSegs.forEach((seg, i) => { seg.rotation.z = worldTime * 4 + i; });
 
               if (meteorTimer <= 0) {
                 meteorState = "idle"; meteorGroup.visible = false;
@@ -835,7 +886,7 @@
         fov += (targetFov - fov) * 0.09;
         camera.fov = fov; camera.updateProjectionMatrix();
 
-        const groundY = isOnBridge(px, pz) ? bridgeY + 0.14 : Math.max(terrainHeight(px, pz), WATER_LEVEL + 0.25);
+        const groundY = isOnBridge(px, pz) ? bridgeYAt(pz) + 0.14 : Math.max(terrainHeight(px, pz), WATER_LEVEL + 0.25);
         camera.position.set(px, groundY + 1.82, pz);
 
         if (followMeteor && meteorState === "active") {
@@ -863,7 +914,7 @@
           for (let i = 0; i < lp.count; i++) {
             let ly = lp.getY(i) - 0.035;
             if (ly < 0.3) {
-              const ta = treeAnchors[i % Math.max(1, treeAnchors.length)] || { x: 0, y: 3, z: 0 };
+              const ta = treeAnchors[i % Math.max(1, treeAnchors.length)] || { x: 0, y: 3, z: 12 };
               lp.setX(i, ta.x + (Math.random() - 0.5) * 3.5);
               ly = ta.y + 3.2;
               lp.setZ(i, ta.z + (Math.random() - 0.5) * 3.5);
@@ -896,7 +947,7 @@
 
       renderer.domElement.addEventListener("pointerdown", e => {
         if (!started || inspecting) return;
-        dragging = true; lastX = e.clientX; lastY = e.clientY;
+        dragging = true; moved = false; lastX = e.clientX; lastY = e.clientY;
         if (followMeteor) {
           const dir = new THREE.Vector3();
           camera.getWorldDirection(dir);
@@ -908,11 +959,22 @@
       window.addEventListener("pointermove", e => {
         if (!dragging || inspecting) return;
         const dx = e.clientX - lastX, dy = e.clientY - lastY;
+        if (Math.hypot(dx, dy) > 5) moved = true;
         lastX = e.clientX; lastY = e.clientY;
         targetYaw = wrapAngle(targetYaw - dx * 0.0055);
         targetPitch = Math.max(-0.35, Math.min(1.22, targetPitch + dy * 0.0045));
       });
-      window.addEventListener("pointerup", () => { dragging = false; });
+      window.addEventListener("pointerup", e => {
+        if (!dragging) return;
+        dragging = false;
+        if (moved || inspecting) return;
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointerNDC, camera);
+        const hits = raycaster.intersectObjects(pickableStars, false);
+        if (hits.length > 0) openStar(hits[0].object.userData.starIdx);
+      });
 
       enterBtn.addEventListener("click", () => {
         started = true; intro.classList.add("gone");
