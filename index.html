@@ -322,7 +322,7 @@
           const next = (a + 1) % radialSegs;
           indices.push(0, 1 + next, 1 + a);
         }
-        for (let r = 1; r < ringSegs; r++) {
+        for (let r = 1; r <= ringSegs - 1; r++) {
           const ringStart = 1 + (r - 1) * radialSegs;
           const nextStart = 1 + r * radialSegs;
           for (let a = 0; a < radialSegs; a++) {
@@ -486,42 +486,36 @@
           for (const [cx, cy, cz, r, h, mat] of cones) { const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 9), mat); m.position.set(cx, cy, cz); g.add(m); }
         }
 
-        // Columpio tipo banca de parque con rama larga y anclaje sólido
+        // Columpio tipo banca de parque: ubicación anterior con rama extendida hasta el pivote
         if (spec.hasSwing) {
           swingWing = new THREE.Group();
           swingWing.position.set(-0.2, 2.35, -0.35);
           swingWing.rotation.y = Math.PI * 0.55;
 
-          const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.2, 2.85, 8), trunkMat);
-          branch.rotation.z = Math.PI * 0.49;
-          branch.position.set(1.28, 0.06, 0);
+          const branchLen = 2.45;
+          const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.17, branchLen, 8), trunkMat);
+          branch.rotation.z = Math.PI * 0.5;
+          branch.position.set(branchLen * 0.5 - 0.1, 0.08, 0);
           swingWing.add(branch);
 
-          // Viga transversal superior donde amarran las 4 cuerdas (sin flotar)
-          const crossBar = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 1.62, 8), trunkMat);
-          crossBar.rotation.x = Math.PI * 0.5;
-          crossBar.position.set(2.38, 0.06, 0);
-          swingWing.add(crossBar);
-
           swingPivot = new THREE.Group();
-          swingPivot.position.set(2.38, 0.06, 0);
+          swingPivot.position.set(branchLen - 0.1, 0.08, 0);
 
           const ropeLen = 1.62;
-          for (const rx of [-0.32, 0.32]) {
-            for (const rz of [-0.72, 0.72]) {
+          for (const rx of [-0.72, 0.72]) {
+            for (const rz of [-0.26, 0.26]) {
               const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, ropeLen, 6), ropeMat);
               rope.position.set(rx, -ropeLen * 0.5, rz);
               swingPivot.add(rope);
             }
           }
-          // Banca ancha para dos personas orientada a lo largo de Z
-          const benchSeat = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.11, 1.78), seatMat);
+          const benchSeat = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.11, 0.62), seatMat);
           benchSeat.position.set(0, -ropeLen, 0);
           swingPivot.add(benchSeat);
 
-          const benchBack = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.42, 1.78), seatMat);
-          benchBack.position.set(-0.27, -ropeLen + 0.26, 0);
-          benchBack.rotation.z = -0.14;
+          const benchBack = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.42, 0.09), seatMat);
+          benchBack.position.set(0, -ropeLen + 0.26, -0.27);
+          benchBack.rotation.x = -0.14;
           swingPivot.add(benchBack);
 
           swingWing.add(swingPivot);
@@ -739,7 +733,7 @@
       function enterSwing() {
         seatedOnSwing = true; swingSitBtn.style.display = "none"; swingLeaveBtn.style.display = "inline-flex";
         if (swingWing) {
-          const forwardDir = new THREE.Vector3(1, 0, 0).applyQuaternion(swingWing.getWorldQuaternion(new THREE.Quaternion()));
+          const forwardDir = new THREE.Vector3(0, 0, 1).applyQuaternion(swingWing.getWorldQuaternion(new THREE.Quaternion()));
           targetYaw = Math.atan2(forwardDir.x, forwardDir.z);
         }
         chime(587.33, 0.5);
@@ -792,7 +786,7 @@
               if (canWalkTo(px, nextZ)) pz = nextZ;
             }
           } else {
-            // Balanceo hacia adelante/atrás sobre el eje X de la banca (sin irse a los lados)
+            // Balanceo hacia adelante/atrás sobre el eje X local (coincide con la vista +Z de la banca)
             const pump = Math.max(-1, Math.min(1, forward));
             swingVel += (pump * 1.45 - swingAngle * 4.2) * dt;
             swingVel *= 0.965;
@@ -828,7 +822,6 @@
           swingPivot.getWorldPosition(swingWorldAnchor);
         }
 
-        // Proximidad al columpio para mostrar "pulsa para estar juntos"
         const nearSwing = started && !seatedOnSwing && Math.hypot(px - swingWorldAnchor.x, pz - swingWorldAnchor.z) < 6.2;
         swingPrompt.classList.toggle("show", nearSwing || seatedOnSwing);
 
@@ -903,7 +896,7 @@
 
         let camX = px, camY = (isOnBridgeDeck(px, pz) ? getBridgeHeight(px) : getLandHeight(px, pz)) + 1.82, camZ = pz;
         if (seatedOnSwing && swingPivot) {
-          const seatWorld = new THREE.Vector3(0.1, -1.55, 0);
+          const seatWorld = new THREE.Vector3(0, -1.55, 0.1);
           swingPivot.localToWorld(seatWorld);
           camX = seatWorld.x; camY = seatWorld.y + 0.95; camZ = seatWorld.z;
         }
