@@ -26,9 +26,13 @@
     .meteor-banner { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 92px); transform: translateX(-50%); z-index: 8; display: none; max-width: 440px; width: calc(100% - 28px); background: var(--panel); border: 1px solid var(--accent-2); border-radius: 16px; padding: 11px 16px; text-align: center; font-size: 0.88rem; pointer-events: none; }
     .meteor-banner.show { display: block; }
 
-    .npc-dialogue { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 64px); transform: translateX(-50%); z-index: 10; display: none; max-width: 520px; width: calc(100% - 28px); background: var(--panel); backdrop-filter: blur(14px); border: 1px solid var(--accent-2); border-radius: 18px; padding: 12px 18px; text-align: center; font-size: 0.92rem; line-height: 1.45; letter-spacing: 0.01em; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45); pointer-events: none; }
+    .npc-dialogue { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 64px); transform: translateX(-50%); z-index: 10; display: none; max-width: 540px; width: calc(100% - 28px); background: var(--panel); backdrop-filter: blur(14px); border: 1px solid var(--accent-2); border-radius: 18px; padding: 12px 18px; text-align: center; font-size: 0.92rem; line-height: 1.48; letter-spacing: 0.01em; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45); pointer-events: none; }
     .npc-dialogue.show { display: block; }
-    .npc-dialogue .npc-label { display: block; font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.14em; color: var(--accent-2); margin-bottom: 4px; opacity: 0.9; }
+    .npc-dialogue .npc-label { display: block; font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.14em; color: var(--accent-2); margin-bottom: 4px; opacity: 0.92; }
+
+    .npc-actions { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 66px); transform: translateX(-50%); z-index: 10; display: none; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 580px; width: calc(100% - 24px); pointer-events: auto; }
+    .npc-actions.show { display: flex; }
+    .npc-actions button { padding: 8px 14px; font-size: 0.78rem; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35); }
 
     .swing-prompt { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 28px); transform: translateX(-50%); z-index: 9; display: none; pointer-events: auto; }
     .swing-prompt.show { display: flex; gap: 8px; align-items: center; }
@@ -68,8 +72,13 @@
   <div class="meteor-alert" id="meteorAlert">✦ algo va a cruzar la noche...</div>
   <div class="meteor-banner" id="meteorBanner"></div>
   <div class="npc-dialogue" id="npcDialogue">
-    <span class="npc-label">✦ Constelación</span>
+    <span class="npc-label" id="npcLabel">✦ Constelación</span>
     <span id="npcDialogueText"></span>
+  </div>
+  <div class="npc-actions" id="npcActions">
+    <button id="btnJoke" type="button">cuentame un chiste...</button>
+    <button id="btnUs" class="primary" type="button">cuentame algo de nosotros...</button>
+    <button id="btnStory" type="button">cuentame una historia</button>
   </div>
   <div class="joy-wrap" id="joyWrap"><div class="joy-knob" id="joyKnob"></div></div>
 
@@ -127,7 +136,12 @@
       const meteorAlert = document.getElementById("meteorAlert");
       const meteorBanner = document.getElementById("meteorBanner");
       const npcDialogue = document.getElementById("npcDialogue");
+      const npcLabel = document.getElementById("npcLabel");
       const npcDialogueText = document.getElementById("npcDialogueText");
+      const npcActions = document.getElementById("npcActions");
+      const btnJoke = document.getElementById("btnJoke");
+      const btnUs = document.getElementById("btnUs");
+      const btnStory = document.getElementById("btnStory");
 
       const SEASON_DURATION = 120, DAY_DURATION = 60, CYCLE_DURATION = 120;
       const DOME_RADIUS = 62;
@@ -163,6 +177,32 @@
       ];
 
       const NPC_SPAWN_LINE = "tranquila, jamas estaras sola mientras me tengas a mi, siempre encontrare la manera de estar a tu lado";
+
+      const JOKES = [
+        "¿Qué le dice una estrella a otra? ¡Hoy salimos sin filtro!",
+        "¿Por qué el telescopio rompió con la luna? Porque necesitaba espacio.",
+        "¿Qué hace un gato en el espacio? ¡Miau-stronauta!",
+        "¿Cuál es el colmo de un astrónomo? Que su novia le diga que le dé espacio y él se vaya a Marte.",
+        "¿Qué le dice un satélite a su pareja? Perdón si te sigo, es la órbita.",
+        "¿Por qué los planetas nunca se pierden? Porque siempre siguen su propio rumbo."
+      ];
+
+      const US_STORIES = [
+        "Armar ese calendario de adviento de 24 días para ti fue como guardar un pedacito de mí en cada puerta. Te amo muchísimo más de lo que cabe en un cielo.",
+        "Todavía me acuerdo de esas cinco horas juntos antes de despedirnos; el reloj corría, pero yo te amo con una calma que ningún kilómetro puede apagar.",
+        "Cada casilla del adviento es una excusa para recordarte lo mismo: que te amo, que me importas y que estoy contando los días para abrazarte de verdad.",
+        "Aunque hoy nos separe un mapa, te amo en cada temporada de este domo y en cada madrugada donde me quedo pensando en tu voz.",
+        "Si tuviera que resumir nuestro adviento en una frase, sería esta: te amo hoy, te amo mañana y te voy a seguir eligiendo."
+      ];
+
+      const CURIOUS_STORIES = [
+        "En Venus un día dura más que su propio año: tarda más en girar sobre sí mismo que en dar una vuelta completa alrededor del Sol.",
+        "Las nutrias marinas se toman de las manos mientras duermen en el agua para no separarse con la corriente.",
+        "En Saturno llueven cristales de carbono tan densos que los científicos los comparan con diamantes en las capas profundas.",
+        "El corazón de una ballena azul es tan grande que el sonido de sus latidos puede detectarse a kilómetros bajo el mar.",
+        "La luz que sale del núcleo del Sol tarda decenas de miles de años en abrirse paso hasta la superficie, pero solo 8 minutos en llegar a ti.",
+        "Los cuervos pueden reconocer rostros humanos durante años y hasta recordar quién les compartió comida."
+      ];
 
       function smoothstep(edge0, edge1, x) {
         const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
@@ -505,23 +545,33 @@
       const lookAtTmp = new THREE.Vector3();
       const meteorDirTmp = new THREE.Vector3();
 
-      // Estado del diálogo de aparición del NPC
-      let npcDialogueTimer = null, npcVoiceStep = 0;
+      // Estado del diálogo y 3 botones del NPC
+      let npcDialogueTimer = null, npcHideTimeout = null, npcVoiceStep = 0;
+      let npcActionsUnlocked = false, npcIsSpeaking = false;
+      let lastJokeIdx = -1, lastUsIdx = -1, lastStoryIdx = -1;
 
-      function stopNpcDialogue() {
-        if (npcDialogueTimer) { clearInterval(npcDialogueTimer); npcDialogueTimer = null; }
-        npcDialogue.classList.remove("show");
-        npcDialogueText.textContent = "";
+      function syncNpcActions() {
+        npcActions.classList.toggle("show", seatedOnSwing && npcActionsUnlocked && !npcIsSpeaking && !npcDialogue.classList.contains("show"));
       }
 
-      function playNpcVoiceBlip(charIdx) {
+      function stopNpcDialogue(keepUnlocked = false) {
+        if (npcDialogueTimer) { clearInterval(npcDialogueTimer); npcDialogueTimer = null; }
+        if (npcHideTimeout) { clearTimeout(npcHideTimeout); npcHideTimeout = null; }
+        npcIsSpeaking = false;
+        npcDialogue.classList.remove("show");
+        npcDialogueText.textContent = "";
+        if (!keepUnlocked) npcActions.classList.remove("show");
+        else syncNpcActions();
+      }
+
+      function playNpcVoiceBlip(charIdx, pitchScale = 1.0) {
         if (!soundOn) return;
         try {
           if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
           if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
           const now = audioCtx.currentTime;
           const baseFreqs = [392.0, 440.0, 493.88, 523.25, 587.33, 659.25];
-          const freq = baseFreqs[(charIdx + (npcVoiceStep++ % 2)) % baseFreqs.length] * (0.96 + (charIdx % 5) * 0.025);
+          const freq = baseFreqs[(charIdx + (npcVoiceStep++ % 2)) % baseFreqs.length] * (0.96 + (charIdx % 5) * 0.025) * pitchScale;
           const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
           osc.type = "sine";
           osc.frequency.setValueAtTime(freq, now);
@@ -534,24 +584,48 @@
         } catch (_) {}
       }
 
-      function startNpcSpawnDialogue() {
-        stopNpcDialogue();
+      function startNpcTypewriter(line, label, unlockActionsOnFinish, pitchScale = 1.0) {
+        stopNpcDialogue(true);
+        npcActions.classList.remove("show");
+        npcLabel.textContent = label;
         npcDialogue.classList.add("show");
+        npcIsSpeaking = true;
         let idx = 0;
+
         npcDialogueTimer = setInterval(() => {
-          if (npcAnimDir !== 1 || npcAnimProgress >= 1 || !seatedOnSwing) {
-            stopNpcDialogue();
+          if (!seatedOnSwing) {
+            stopNpcDialogue(false);
             return;
           }
           idx++;
-          npcDialogueText.textContent = NPC_SPAWN_LINE.slice(0, idx);
-          const ch = NPC_SPAWN_LINE[idx - 1];
-          if (ch && ch !== " " && ch !== "," && idx % 2 === 1) playNpcVoiceBlip(idx);
-          if (idx >= NPC_SPAWN_LINE.length) {
+          npcDialogueText.textContent = line.slice(0, idx);
+          const ch = line[idx - 1];
+          if (ch && ch !== " " && ch !== "," && ch !== "." && idx % 2 === 1) {
+            playNpcVoiceBlip(idx, pitchScale);
+          }
+          if (idx >= line.length) {
             clearInterval(npcDialogueTimer);
             npcDialogueTimer = null;
+            npcIsSpeaking = false;
+            npcHideTimeout = setTimeout(() => {
+              npcHideTimeout = null;
+              npcDialogue.classList.remove("show");
+              npcDialogueText.textContent = "";
+              if (unlockActionsOnFinish && seatedOnSwing) {
+                npcActionsUnlocked = true;
+              }
+              syncNpcActions();
+            }, 5000);
           }
-        }, 78);
+        }, 76);
+      }
+
+      function pickRandomNoRepeat(arr, lastIdxRefSetter, currentLast) {
+        if (arr.length <= 1) return arr[0];
+        let idx = Math.floor(Math.random() * arr.length);
+        if (idx === currentLast) idx = (idx + 1) % arr.length;
+        lastIdxRefSetter(idx);
+        return arr[idx];
       }
 
       function buildConstellationNpc(seatY) {
@@ -1088,11 +1162,12 @@
         cancelOtherZoomsForNpc(); npcAnimDir = 1; focusNpcSpawn = true; focusNpcDespawn = false;
         if (npcGroup) npcGroup.visible = true;
         playCrystalSound("spawn");
-        startNpcSpawnDialogue();
+        startNpcTypewriter(NPC_SPAWN_LINE, "✦ Constelación", true, 1.0);
       }
       function leaveSwing() {
         seatedOnSwing = false; swingReturnTime = 0; swingSitBtn.style.display = "inline-flex"; swingLeaveBtn.style.display = "none";
-        stopNpcDialogue();
+        npcActionsUnlocked = false;
+        stopNpcDialogue(false);
         cancelOtherZoomsForNpc(); npcAnimDir = -1; focusNpcSpawn = false; focusNpcDespawn = true;
         targetFov = 36; px = ISLAND_CENTER.x + 2.8; pz = ISLAND_CENTER.z - 1.2;
         playCrystalSound("despawn");
@@ -1105,7 +1180,6 @@
           npcAnimProgress += npcAnimDir * speed * dt;
           if (npcAnimProgress >= 1) {
             npcAnimProgress = 1; npcAnimDir = 0;
-            stopNpcDialogue();
             if (focusNpcSpawn) { focusNpcSpawn = false; if (started) starBar.classList.add("show"); }
           } else if (npcAnimProgress <= 0) {
             npcAnimProgress = 0; npcAnimDir = 0; npcGroup.visible = false;
@@ -1409,6 +1483,19 @@
         pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1; pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
         raycaster.setFromCamera(pointerNDC, camera); const hits = raycaster.intersectObjects(pickableStars, false);
         if (hits.length > 0) openStar(hits[0].object.userData.starIdx);
+      });
+
+      btnJoke.addEventListener("click", () => {
+        const line = pickRandomNoRepeat(JOKES, i => { lastJokeIdx = i; }, lastJokeIdx);
+        startNpcTypewriter(line, "✦ Chiste de constelación", true, 1.12);
+      });
+      btnUs.addEventListener("click", () => {
+        const line = pickRandomNoRepeat(US_STORIES, i => { lastUsIdx = i; }, lastUsIdx);
+        startNpcTypewriter(line, "✦ Adviento · 14.06", true, 0.96);
+      });
+      btnStory.addEventListener("click", () => {
+        const line = pickRandomNoRepeat(CURIOUS_STORIES, i => { lastStoryIdx = i; }, lastStoryIdx);
+        startNpcTypewriter(line, "✦ Dato curioso", true, 1.04);
       });
 
       swingSitBtn.addEventListener("click", enterSwing); swingLeaveBtn.addEventListener("click", leaveSwing);
