@@ -211,7 +211,6 @@
         return Math.min(dLake, dRiver);
       }
 
-      // Tierra nivelada en la orilla (y = 0) para evitar hundimientos bajo el agua en el borde
       function getLandHeight(x, z) {
         const dWater = distToWaterEdge(x, z);
         const distCenter = Math.hypot(x, z);
@@ -220,35 +219,60 @@
           Math.sin(x * 0.13 + 1.1) * Math.sin(z * 0.11) * 0.55 +
           Math.pow(Math.max(0, (distCenter - 28) / 20), 1.35) * 3.6;
 
-        // Meseta plana de orilla en dWater in [-0.2, 2.2]
         const shorePlateau = smoothstep(-0.2, 2.2, dWater);
         const hillsBlend = smoothstep(2.0, 9.5, dWater);
         const bedDepth = -1.65;
         const waterDrop = smoothstep(-0.2, -3.4, dWater);
+        const rimDrop = smoothstep(DOME_RADIUS - 2.2, DOME_RADIUS, distCenter) * 0.9;
 
-        return WATER_LEVEL + (hills + 0.35) * shorePlateau * hillsBlend + bedDepth * waterDrop;
+        return WATER_LEVEL + (hills + 0.35) * shorePlateau * hillsBlend + bedDepth * waterDrop - rimDrop;
       }
 
-      // 1) Malla TIERRA continua con colores por vértice (césped -> orilla nivelada -> lecho profundo)
-      const GRID_RES = 160;
-      const HALF = DOME_RADIUS + 1.5;
-      const landGeo = new THREE.PlaneGeometry(HALF * 2, HALF * 2, GRID_RES, GRID_RES);
-      landGeo.rotateX(-Math.PI / 2);
+      // Constructor de malla polar: borde exterior circular exacto en DOME_RADIUS (sin serrucho)
+      function createPolarDiskGeometry(radialSegs, ringSegs, maxRadius) {
+        const positions = [];
+        const indices = [];
 
+        positions.push(0, 0, 0); // centro
+
+        for (let r = 1; r <= ringSegs; r++) {
+          const rad = (r / ringSegs) * maxRadius;
+          for (let a = 0; a < radialSegs; a++) {
+            const theta = (a / radialSegs) * Math.PI * 2;
+            positions.push(Math.cos(theta) * rad, 0, Math.sin(theta) * rad);
+          }
+        }
+
+        for (let a = 0; a < radialSegs; a++) {
+          const next = (a + 1) % radialSegs;
+          indices.push(0, 1 + next, 1 + a);
+        }
+
+        for (let r = 1; r < ringSegs; r++) {
+          const ringStart = 1 + (r - 1) * radialSegs;
+          const nextStart = 1 + r * radialSegs;
+          for (let a = 0; a < radialSegs; a++) {
+            const next = (a + 1) % radialSegs;
+            const i0 = ringStart + a;
+            const i1 = ringStart + next;
+            const i2 = nextStart + a;
+            const i3 = nextStart + next;
+            indices.push(i0, i1, i2);
+            indices.push(i1, i3, i2);
+          }
+        }
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+        geo.setIndex(indices);
+        return geo;
+      }
+
+      // 1) Malla TIERRA limitada exactamente a DOME_RADIUS
+      const landGeo = createPolarDiskGeometry(160, 46, DOME_RADIUS);
       const lp = landGeo.attributes.position;
       const landColors = new Float32Array(lp.count * 3);
       const landDWaters = new Float32Array(lp.count);
-
-      const oldIdx = landGeo.index.array;
-      const keptIdx = [];
-      for (let i = 0; i < oldIdx.length; i += 3) {
-        const a = oldIdx[i], b = oldIdx[i + 1], c = oldIdx[i + 2];
-        const cx = (lp.getX(a) + lp.getX(b) + lp.getX(c)) / 3;
-        const cz = (lp.getZ(a) + lp.getZ(b) + lp.getZ(c)) / 3;
-        if (Math.hypot(cx, cz) > HALF) continue;
-        keptIdx.push(a, b, c);
-      }
-      landGeo.setIndex(keptIdx);
 
       for (let i = 0; i < lp.count; i++) {
         const vx = lp.getX(i), vz = lp.getZ(i);
@@ -287,10 +311,8 @@
       }
       updateTerrainColors(SEASONS[0]);
 
-      // 2) Malla AGUA DINÁMICA con desvanecimiento suave en la orilla (cero picos ni serrucho)
-      const WATER_RES = 128;
-      const waterGeo = new THREE.PlaneGeometry(HALF * 2, HALF * 2, WATER_RES, WATER_RES);
-      waterGeo.rotateX(-Math.PI / 2);
+      // 2) Malla AGUA DINÁMICA con borde circular suave en DOME_RADIUS
+      const waterGeo = createPolarDiskGeometry(160, 46, DOME_RADIUS);
       const wp = waterGeo.attributes.position;
       const wAlphas = new Float32Array(wp.count);
       const wBaseCoords = new Float32Array(wp.count * 2);
@@ -300,19 +322,12 @@
         wBaseCoords[i * 2] = wx;
         wBaseCoords[i * 2 + 1] = wz;
         const d = distToWaterEdge(wx, wz);
-        // 0.86 dentro del agua -> 0.0 justo al cruzar la orilla nivelada
-        wAlphas[i] = (1 - smoothstep(-0.7, 0.35, d)) * 0.86;
+        const r = Math.hypot(wx, wz);
+        const waterMask = 1 - smoothstep(-0.7, 0.35, d);
+        const domeEdgeMask = 1 - smoothstep(DOME_RADIUS - 1.6, DOME_RADIUS - 0.15, r);
+        wAlphas[i] = waterMask * domeEdgeMask * 0.86;
       }
       waterGeo.setAttribute("aAlpha", new THREE.BufferAttribute(wAlphas, 1));
-
-      const wIdx = waterGeo.index.array;
-      const keptWaterIdx = [];
-      for (let i = 0; i < wIdx.length; i += 3) {
-        const a = wIdx[i], b = wIdx[i + 1], c = wIdx[i + 2];
-        if (wAlphas[a] <= 0.01 && wAlphas[b] <= 0.01 && wAlphas[c] <= 0.01) continue;
-        keptWaterIdx.push(a, b, c);
-      }
-      waterGeo.setIndex(keptWaterIdx);
       waterGeo.computeVertexNormals();
 
       const waterMat = new THREE.MeshStandardMaterial({
@@ -337,10 +352,17 @@
       waterMesh.position.y = WATER_LEVEL;
       scene.add(waterMesh);
 
-      // Domo
-      const domeGeo = new THREE.SphereGeometry(DOME_RADIUS + 0.5, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2);
+      // Domo + anillo base suave al ras de DOME_RADIUS
+      const domeGeo = new THREE.SphereGeometry(DOME_RADIUS, 36, 18, 0, Math.PI * 2, 0, Math.PI / 2);
       const domeMat = new THREE.LineBasicMaterial({ color: SEASONS[0].rib, transparent: true, opacity: 0.22 });
       scene.add(new THREE.LineSegments(new THREE.WireframeGeometry(domeGeo), domeMat));
+      const domeBaseRing = new THREE.Mesh(
+        new THREE.RingGeometry(DOME_RADIUS - 0.25, DOME_RADIUS + 0.08, 128),
+        new THREE.MeshBasicMaterial({ color: SEASONS[0].rib, transparent: true, opacity: 0.28, side: THREE.DoubleSide })
+      );
+      domeBaseRing.rotation.x = -Math.PI / 2;
+      domeBaseRing.position.y = -0.35;
+      scene.add(domeBaseRing);
 
       // Sol
       const sunGroup = new THREE.Group();
@@ -467,7 +489,7 @@
       function applySeasonTheme(s, idx) {
         const r = document.documentElement.style;
         r.setProperty("--accent", s.accent); r.setProperty("--accent-2", s.accent2); r.setProperty("--panel", s.panel); r.setProperty("--border", s.border);
-        waterMat.color.setHex(s.water); domeMat.color.setHex(s.rib);
+        waterMat.color.setHex(s.water); domeMat.color.setHex(s.rib); domeBaseRing.material.color.setHex(s.rib);
         moonHaloMat.color.setHex(s.moonGlow);
         if (idx !== lastSeasonIdx) {
           lastSeasonIdx = idx;
