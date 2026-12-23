@@ -211,7 +211,7 @@
         return Math.min(dLake, dRiver);
       }
 
-      // Altura continua de la tierra: baja suavemente al lecho del agua (sin escalones ni serrucho)
+      // Tierra nivelada en la orilla (y = 0) para evitar hundimientos bajo el agua en el borde
       function getLandHeight(x, z) {
         const dWater = distToWaterEdge(x, z);
         const distCenter = Math.hypot(x, z);
@@ -220,26 +220,25 @@
           Math.sin(x * 0.13 + 1.1) * Math.sin(z * 0.11) * 0.55 +
           Math.pow(Math.max(0, (distCenter - 28) / 20), 1.35) * 3.6;
 
-        // Transición suave de fondo profundo -> orilla -> colinas
+        // Meseta plana de orilla en dWater in [-0.2, 2.2]
+        const shorePlateau = smoothstep(-0.2, 2.2, dWater);
+        const hillsBlend = smoothstep(2.0, 9.5, dWater);
         const bedDepth = -1.65;
-        const landBlend = smoothstep(-3.8, 6.2, dWater);
-        const waterDip = smoothstep(1.2, -3.6, dWater);
+        const waterDrop = smoothstep(-0.2, -3.4, dWater);
 
-        return (hills + 0.35) * landBlend + bedDepth * waterDip;
+        return WATER_LEVEL + (hills + 0.35) * shorePlateau * hillsBlend + bedDepth * waterDrop;
       }
 
-      // 1) Malla TIERRA continua con colores por vértice (césped -> orilla -> lecho profundo)
-      const GRID_RES = 148;
+      // 1) Malla TIERRA continua con colores por vértice (césped -> orilla nivelada -> lecho profundo)
+      const GRID_RES = 160;
       const HALF = DOME_RADIUS + 1.5;
       const landGeo = new THREE.PlaneGeometry(HALF * 2, HALF * 2, GRID_RES, GRID_RES);
       landGeo.rotateX(-Math.PI / 2);
 
       const lp = landGeo.attributes.position;
       const landColors = new Float32Array(lp.count * 3);
-      const landHeights = new Float32Array(lp.count);
       const landDWaters = new Float32Array(lp.count);
 
-      // Recortar solo el borde circular exterior del domo (mantiene el agua y orilla 100% suaves)
       const oldIdx = landGeo.index.array;
       const keptIdx = [];
       for (let i = 0; i < oldIdx.length; i += 3) {
@@ -253,9 +252,7 @@
 
       for (let i = 0; i < lp.count; i++) {
         const vx = lp.getX(i), vz = lp.getZ(i);
-        const h = getLandHeight(vx, vz);
-        lp.setY(i, h);
-        landHeights[i] = h;
+        lp.setY(i, getLandHeight(vx, vz));
         landDWaters[i] = distToWaterEdge(vx, vz);
       }
       landGeo.setAttribute("color", new THREE.BufferAttribute(landColors, 3));
@@ -275,11 +272,11 @@
         const cAttr = landGeo.attributes.color;
         for (let i = 0; i < lp.count; i++) {
           const d = landDWaters[i];
-          if (d < -0.5) {
-            const t = smoothstep(-0.5, -3.5, d);
+          if (d < -0.3) {
+            const t = smoothstep(-0.3, -3.2, d);
             tmpVCol.copy(tmpShore).lerp(tmpBed, t);
-          } else if (d < 2.2) {
-            const t = smoothstep(-0.5, 2.2, d);
+          } else if (d < 2.6) {
+            const t = smoothstep(-0.3, 2.6, d);
             tmpVCol.copy(tmpShore).lerp(tmpGrass, t);
           } else {
             tmpVCol.copy(tmpGrass);
@@ -290,20 +287,29 @@
       }
       updateTerrainColors(SEASONS[0]);
 
-      // 2) Malla AGUA DINÁMICA: olas suaves sobre la cuenca en y = WATER_LEVEL
-      const WATER_RES = 96;
+      // 2) Malla AGUA DINÁMICA con desvanecimiento suave en la orilla (cero picos ni serrucho)
+      const WATER_RES = 128;
       const waterGeo = new THREE.PlaneGeometry(HALF * 2, HALF * 2, WATER_RES, WATER_RES);
       waterGeo.rotateX(-Math.PI / 2);
       const wp = waterGeo.attributes.position;
+      const wAlphas = new Float32Array(wp.count);
+      const wBaseCoords = new Float32Array(wp.count * 2);
+
+      for (let i = 0; i < wp.count; i++) {
+        const wx = wp.getX(i), wz = wp.getZ(i);
+        wBaseCoords[i * 2] = wx;
+        wBaseCoords[i * 2 + 1] = wz;
+        const d = distToWaterEdge(wx, wz);
+        // 0.86 dentro del agua -> 0.0 justo al cruzar la orilla nivelada
+        wAlphas[i] = (1 - smoothstep(-0.7, 0.35, d)) * 0.86;
+      }
+      waterGeo.setAttribute("aAlpha", new THREE.BufferAttribute(wAlphas, 1));
+
       const wIdx = waterGeo.index.array;
       const keptWaterIdx = [];
       for (let i = 0; i < wIdx.length; i += 3) {
         const a = wIdx[i], b = wIdx[i + 1], c = wIdx[i + 2];
-        const cx = (wp.getX(a) + wp.getX(b) + wp.getX(c)) / 3;
-        const cz = (wp.getZ(a) + wp.getZ(b) + wp.getZ(c)) / 3;
-        if (Math.hypot(cx, cz) > HALF) continue;
-        // Margen suave: el agua queda ligeramente debajo de la orilla de tierra para cero serrucho
-        if (distToWaterEdge(cx, cz) > 2.2) continue;
+        if (wAlphas[a] <= 0.01 && wAlphas[b] <= 0.01 && wAlphas[c] <= 0.01) continue;
         keptWaterIdx.push(a, b, c);
       }
       waterGeo.setIndex(keptWaterIdx);
@@ -314,8 +320,18 @@
         roughness: 0.16,
         metalness: 0.42,
         transparent: true,
-        opacity: 0.78
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -1
       });
+      waterMat.onBeforeCompile = (shader) => {
+        shader.vertexShader = shader.vertexShader
+          .replace("#include <common>", "#include <common>\nattribute float aAlpha;\nvarying float vAlpha;")
+          .replace("#include <begin_vertex>", "#include <begin_vertex>\nvAlpha = aAlpha;");
+        shader.fragmentShader = shader.fragmentShader
+          .replace("#include <common>", "#include <common>\nvarying float vAlpha;")
+          .replace("#include <dithering_fragment>", "gl_FragColor.a *= vAlpha;\n#include <dithering_fragment>");
+      };
       const waterMesh = new THREE.Mesh(waterGeo, waterMat);
       waterMesh.name = "agua";
       waterMesh.position.y = WATER_LEVEL;
@@ -545,12 +561,13 @@
         const season = SEASONS[seasonIdx];
         applySeasonTheme(season, seasonIdx);
 
-        // Olas suaves y dinámicas en la superficie del agua
+        // Olas suaves en la superficie del agua
         const wPos = waterGeo.attributes.position;
         const wt = worldTime * 1.9;
         for (let i = 0; i < wPos.count; i++) {
-          const wx = wPos.getX(i), wz = wPos.getZ(i);
-          const wave = Math.sin(wx * 0.42 + wt) * 0.065 + Math.cos(wz * 0.38 - wt * 0.85) * 0.055;
+          const wx = wBaseCoords[i * 2], wz = wBaseCoords[i * 2 + 1];
+          const amp = Math.min(1, wAlphas[i] / 0.86);
+          const wave = (Math.sin(wx * 0.42 + wt) * 0.055 + Math.cos(wz * 0.38 - wt * 0.85) * 0.045) * amp;
           wPos.setY(i, wave);
         }
         wPos.needsUpdate = true;
