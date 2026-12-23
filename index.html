@@ -231,7 +231,7 @@
 
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(0x0b0718);
-      scene.fog = new THREE.FogExp2(0x0b0718, 0.0072);
+      scene.fog = new THREE.FogExp2(0x0b0718, 0.0068);
 
       const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 320);
       const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -469,193 +469,151 @@
         { x: 20, z: 44, scale: 1.18, style: "pine" }
       ];
       const TREE_COLLIDERS = [];
+      const TREE_PERCHES = [];
       let swingPivot = null;
       let swingWing = null;
       const swingWorldAnchor = new THREE.Vector3();
 
-      // NPC Constelación 3D sentado a tu lado (trasero apoyado en la tabla)
-      let npcGroup = null;
-      let npcStarPoints = null;
-      let npcLineSegments = null;
-      let npcGlowSprites = [];
+      // NPC Constelación 3D
+      let npcGroup = null, npcStarPoints = null, npcLineSegments = null, npcGlowSprites = [];
       const npcNodes = [
-        [0.0, 0.72, -0.06],   // 0: coronilla
-        [-0.08, 0.63, -0.05], // 1: cabeza izq
-        [0.08, 0.63, -0.05],  // 2: cabeza der
-        [0.0, 0.56, -0.06],   // 3: cuello
-        [-0.18, 0.50, -0.07], // 4: hombro izq
-        [0.18, 0.50, -0.07],  // 5: hombro der
-        [0.0, 0.48, -0.05],   // 6: pecho centro
-        [0.0, 0.27, -0.08],   // 7: cintura
-        [-0.11, 0.14, -0.08], // 8: cadera izq
-        [0.11, 0.14, -0.08],  // 9: cadera der
-        [-0.24, 0.30, 0.05],  // 10: codo izq
-        [-0.17, 0.19, 0.16],  // 11: mano izq
-        [0.24, 0.30, 0.05],   // 12: codo der
-        [0.17, 0.19, 0.16],   // 13: mano der
-        [-0.12, 0.11, 0.18],  // 14: rodilla izq
-        [0.12, 0.11, 0.18],   // 15: rodilla der
-        [-0.12, -0.08, 0.19], // 16: tobillo izq
-        [0.12, -0.08, 0.19]   // 17: tobillo der
+        [0.0, 0.72, -0.06], [-0.08, 0.63, -0.05], [0.08, 0.63, -0.05], [0.0, 0.56, -0.06],
+        [-0.18, 0.50, -0.07], [0.18, 0.50, -0.07], [0.0, 0.48, -0.05], [0.0, 0.27, -0.08],
+        [-0.11, 0.14, -0.08], [0.11, 0.14, -0.08], [-0.24, 0.30, 0.05], [-0.17, 0.19, 0.16],
+        [0.24, 0.30, 0.05], [0.17, 0.19, 0.16], [-0.12, 0.11, 0.18], [0.12, 0.11, 0.18],
+        [-0.12, -0.08, 0.19], [0.12, -0.08, 0.19]
       ];
       const npcEdges = [
-        [0,1],[0,2],[1,2],[1,3],[2,3],
-        [3,4],[3,5],[3,6],[4,6],[5,6],
-        [4,7],[5,7],[6,7],[7,8],[7,9],[8,9],
-        [4,10],[10,11],[5,12],[12,13],
-        [8,14],[14,16],[9,15],[15,17]
+        [0,1],[0,2],[1,2],[1,3],[2,3],[3,4],[3,5],[3,6],[4,6],[5,6],
+        [4,7],[5,7],[6,7],[7,8],[7,9],[8,9],[4,10],[10,11],[5,12],[12,13],[8,14],[14,16],[9,15],[15,17]
       ];
       const npcScatterOffsets = npcNodes.map((_, i) => {
-        const a = i * 2.39996;
-        const r = 0.38 + (i % 3) * 0.14;
+        const a = i * 2.39996, r = 0.38 + (i % 3) * 0.14;
         return new THREE.Vector3(Math.cos(a) * r, (Math.sin(a * 1.7) * 0.35) + 0.12, Math.sin(a) * r);
       });
-      let npcAnimProgress = 0;
-      let npcAnimDir = 0;
-      let focusNpcSpawn = false;
-      let focusNpcDespawn = false;
+      let npcAnimProgress = 0, npcAnimDir = 0, focusNpcSpawn = false, focusNpcDespawn = false;
       const npcWorldCenter = new THREE.Vector3();
 
       function buildConstellationNpc(seatY) {
-        npcGroup = new THREE.Group();
-        npcGroup.position.set(0.28, seatY - 0.04, -0.02);
-        npcGroup.visible = false;
-
-        const nodeCount = npcNodes.length;
-        const posArr = new Float32Array(nodeCount * 3);
-        for (let i = 0; i < nodeCount; i++) {
-          posArr[i * 3] = npcNodes[i][0];
-          posArr[i * 3 + 1] = npcNodes[i][1];
-          posArr[i * 3 + 2] = npcNodes[i][2];
-        }
-        const ptsGeo = new THREE.BufferGeometry();
-        ptsGeo.setAttribute("position", new THREE.BufferAttribute(posArr, 3));
-        const ptsMat = new THREE.PointsMaterial({ map: npcStarTex, color: 0xffffff, size: 0.11, transparent: true, opacity: 0, depthWrite: false });
-        npcStarPoints = new THREE.Points(ptsGeo, ptsMat);
+        npcGroup = new THREE.Group(); npcGroup.position.set(0.28, seatY - 0.04, -0.02); npcGroup.visible = false;
+        const posArr = new Float32Array(npcNodes.length * 3);
+        for (let i = 0; i < npcNodes.length; i++) { posArr[i * 3] = npcNodes[i][0]; posArr[i * 3 + 1] = npcNodes[i][1]; posArr[i * 3 + 2] = npcNodes[i][2]; }
+        const ptsGeo = new THREE.BufferGeometry(); ptsGeo.setAttribute("position", new THREE.BufferAttribute(posArr, 3));
+        npcStarPoints = new THREE.Points(ptsGeo, new THREE.PointsMaterial({ map: npcStarTex, color: 0xffffff, size: 0.11, transparent: true, opacity: 0, depthWrite: false }));
         npcGroup.add(npcStarPoints);
-
         npcGlowSprites = npcNodes.map(([x, y, z], i) => {
           const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: npcStarTex, color: i < 3 ? 0xfce7f3 : 0xe2e8f0, transparent: true, opacity: 0, depthWrite: false }));
-          sp.position.set(x, y, z);
-          const s = i === 0 || i === 6 ? 0.15 : 0.11;
-          sp.scale.set(s, s, 1);
-          npcGroup.add(sp);
-          return sp;
+          sp.position.set(x, y, z); const s = i === 0 || i === 6 ? 0.15 : 0.11; sp.scale.set(s, s, 1); npcGroup.add(sp); return sp;
         });
-
         const linePosArr = new Float32Array(npcEdges.length * 2 * 3);
         for (let e = 0; e < npcEdges.length; e++) {
-          const [a, b] = npcEdges[e];
-          const pa = npcNodes[a], pb = npcNodes[b];
+          const [a, b] = npcEdges[e], pa = npcNodes[a], pb = npcNodes[b];
           linePosArr[e * 6 + 0] = pa[0]; linePosArr[e * 6 + 1] = pa[1]; linePosArr[e * 6 + 2] = pa[2];
           linePosArr[e * 6 + 3] = pb[0]; linePosArr[e * 6 + 4] = pb[1]; linePosArr[e * 6 + 5] = pb[2];
         }
-        const lineGeo = new THREE.BufferGeometry();
-        lineGeo.setAttribute("position", new THREE.BufferAttribute(linePosArr, 3));
-        const lineMat = new THREE.LineBasicMaterial({ color: 0xf5d0fe, transparent: true, opacity: 0, depthWrite: false });
-        npcLineSegments = new THREE.LineSegments(lineGeo, lineMat);
+        const lineGeo = new THREE.BufferGeometry(); lineGeo.setAttribute("position", new THREE.BufferAttribute(linePosArr, 3));
+        npcLineSegments = new THREE.LineSegments(lineGeo, new THREE.LineBasicMaterial({ color: 0xf5d0fe, transparent: true, opacity: 0, depthWrite: false }));
         npcGroup.add(npcLineSegments);
-
         return npcGroup;
       }
 
       function buildUniqueTree(spec) {
         const g = new THREE.Group();
         const y = getLandHeight(spec.x, spec.z);
-        g.position.set(spec.x, y, spec.z);
-        g.scale.setScalar(spec.scale);
-
-        const trunkH = spec.style === "pine" ? 5.2 : 4.8;
-        const trunkR = spec.style === "broad" ? 0.78 : 0.56;
+        g.position.set(spec.x, y, spec.z); g.scale.setScalar(spec.scale);
+        const trunkH = spec.style === "pine" ? 5.2 : 4.8, trunkR = spec.style === "broad" ? 0.78 : 0.56;
         const trunk = new THREE.Mesh(new THREE.CylinderGeometry(trunkR * 0.72, trunkR, trunkH, 9), trunkMat);
-        trunk.position.y = trunkH * 0.5 - 0.25;
-        g.add(trunk);
+        trunk.position.y = trunkH * 0.5 - 0.25; g.add(trunk);
 
+        let topY = 8.4;
         if (spec.style === "tiered") {
           const layers = [[0,5.1,0,3.3,canopyMatA],[1.4,6.7,0.7,2.5,canopyMatB],[-1.3,6.5,-0.6,2.3,canopyMatA],[0,8.2,0,2.1,canopyMatB]];
           for (const [cx, cy, cz, r, mat] of layers) { const m = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), mat); m.position.set(cx, cy, cz); m.scale.set(1.12, 0.78, 1.12); g.add(m); }
+          topY = 9.6;
         } else if (spec.style === "broad") {
           const puffs = [[0,5.6,0,4.3,canopyMatA],[2.5,5.2,0.6,2.9,canopyMatB],[-2.4,5.3,-0.5,3.0,canopyMatB],[0.3,7.3,-0.8,3.0,canopyMatA]];
           for (const [cx, cy, cz, r, mat] of puffs) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), mat); m.position.set(cx, cy, cz); m.scale.set(1.25, 0.68, 1.2); g.add(m); }
+          topY = 9.3;
         } else {
           const cones = [[0,4.8,0,3.1,4.2,canopyMatA],[0,7.2,0,2.4,3.8,canopyMatB],[0,9.4,0,1.6,3.1,canopyMatA]];
           for (const [cx, cy, cz, r, h, mat] of cones) { const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 9), mat); m.position.set(cx, cy, cz); g.add(m); }
+          topY = 10.9;
         }
 
-        if (spec.hasSwing) {
-          swingWing = new THREE.Group();
-          swingWing.position.set(-0.28, 2.35, -0.35);
-          swingWing.rotation.y = Math.PI * 0.55;
+        TREE_PERCHES.push({
+          x: spec.x + (rng() - 0.5) * 1.6 * spec.scale,
+          y: y + topY * spec.scale,
+          z: spec.z + (rng() - 0.5) * 1.6 * spec.scale
+        });
 
+        if (spec.hasSwing) {
+          swingWing = new THREE.Group(); swingWing.position.set(-0.28, 2.35, -0.35); swingWing.rotation.y = Math.PI * 0.55;
           const pivotX = 2.02, branchLen = 3.25;
           const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.18, branchLen, 8), trunkMat);
-          branch.rotation.z = Math.PI * 0.5; branch.position.set(branchLen * 0.5 - 0.18, 0.08, 0);
-          swingWing.add(branch);
-
-          const branchLeaves = [
-            [0.7, 0.34, 0.05, 0.62, canopyMatA], [1.45, 0.38, -0.06, 0.72, canopyMatB],
-            [2.15, 0.32, 0.08, 0.65, canopyMatA], [2.78, 0.26, -0.04, 0.52, canopyMatB]
-          ];
-          for (const [lx, ly, lz, lr, lmat] of branchLeaves) {
-            const leaf = new THREE.Mesh(new THREE.DodecahedronGeometry(lr, 0), lmat);
-            leaf.position.set(lx, ly, lz); leaf.scale.set(1.25, 0.65, 1.05); swingWing.add(leaf);
+          branch.rotation.z = Math.PI * 0.5; branch.position.set(branchLen * 0.5 - 0.18, 0.08, 0); swingWing.add(branch);
+          for (const [lx, ly, lz, lr, lmat] of [[0.7,0.34,0.05,0.62,canopyMatA],[1.45,0.38,-0.06,0.72,canopyMatB],[2.15,0.32,0.08,0.65,canopyMatA],[2.78,0.26,-0.04,0.52,canopyMatB]]) {
+            const leaf = new THREE.Mesh(new THREE.DodecahedronGeometry(lr, 0), lmat); leaf.position.set(lx, ly, lz); leaf.scale.set(1.25, 0.65, 1.05); swingWing.add(leaf);
           }
-
           swingPivot = new THREE.Group(); swingPivot.position.set(pivotX, 0.08, 0);
           const ropeLen = 1.62;
-          for (const rx of [-0.72, 0.72]) {
-            for (const rz of [-0.26, 0.26]) {
-              const topPt = new THREE.Vector3(rx, 0, rz), botPt = new THREE.Vector3(rx, -ropeLen, rz);
-              const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, topPt.distanceTo(botPt), 6), ropeMat);
-              rope.position.copy(topPt).add(botPt).multiplyScalar(0.5); swingPivot.add(rope);
-            }
+          for (const rx of [-0.72, 0.72]) for (const rz of [-0.26, 0.26]) {
+            const topPt = new THREE.Vector3(rx, 0, rz), botPt = new THREE.Vector3(rx, -ropeLen, rz);
+            const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, topPt.distanceTo(botPt), 6), ropeMat);
+            rope.position.copy(topPt).add(botPt).multiplyScalar(0.5); swingPivot.add(rope);
           }
           const benchSeat = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.11, 0.62), seatMat); benchSeat.position.set(0, -ropeLen, 0); swingPivot.add(benchSeat);
           const benchBack = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.42, 0.09), seatMat); benchBack.position.set(0, -ropeLen + 0.26, -0.27); benchBack.rotation.x = -0.14; swingPivot.add(benchBack);
           swingPivot.add(buildConstellationNpc(-ropeLen));
-
           swingWing.add(swingPivot); g.add(swingWing);
         }
-
         scene.add(g);
         TREE_COLLIDERS.push({ x: spec.x, z: spec.z, radius: trunkR * spec.scale + 0.95 });
       }
       TREE_SPECS.forEach(buildUniqueTree);
 
-      // Farola pequeña en el suelo de la isla
-      const lampX = ISLAND_CENTER.x + 2.6, lampZ = ISLAND_CENTER.z + 1.8, lampY = getLandHeight(lampX, lampZ);
-      const lampGroup = new THREE.Group(); lampGroup.position.set(lampX, lampY, lampZ);
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.14, 2.35, 8), stoneDarkMat); pole.position.y = 1.15;
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 12), lanternMat); bulb.position.y = 2.38;
-      const bulbHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xfde68a, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false }));
-      bulbHalo.position.y = 2.38; bulbHalo.scale.set(2.4, 2.4, 1);
-      lampGroup.add(pole, bulb, bulbHalo); scene.add(lampGroup);
-      const islandLampLight = new THREE.PointLight(0xffdf9e, 0, 14, 1.6); islandLampLight.position.set(lampX, lampY + 2.45, lampZ); scene.add(islandLampLight);
+      // Farola pequeña en el suelo de la isla + FAROLES PERIMETRALES ALREDEDOR DEL DOMO
+      const perimeterLights = [];
+      function addSmallLantern(lx, lz, intensity, distance, haloSize) {
+        const ly = getLandHeight(lx, lz);
+        const lg = new THREE.Group(); lg.position.set(lx, ly, lz);
+        const p = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.12, 2.15, 7), stoneDarkMat); p.position.y = 1.05;
+        const b = new THREE.Mesh(new THREE.SphereGeometry(0.21, 10, 10), lanternMat); b.position.y = 2.18;
+        const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xfde68a, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false }));
+        h.position.y = 2.18; h.scale.set(haloSize, haloSize, 1);
+        lg.add(p, b, h); scene.add(lg);
+        const light = new THREE.PointLight(0xffdf9e, 0, distance, 1.55);
+        light.position.set(lx, ly + 2.25, lz);
+        scene.add(light);
+        perimeterLights.push({ light, halo: h, maxIntensity: intensity, phase: rng() * Math.PI * 2 });
+      }
+      addSmallLantern(ISLAND_CENTER.x + 2.6, ISLAND_CENTER.z + 1.8, 3.2, 14, 2.4);
+      for (let i = 0; i < 14; i++) {
+        const ang = (i / 14) * Math.PI * 2 + 0.15;
+        const rad = DOME_RADIUS - 6.5;
+        const lx = Math.cos(ang) * rad, lz = Math.sin(ang) * rad;
+        if (distToWaterEdge(lx, lz) < 2.2) continue;
+        addSmallLantern(lx, lz, 2.7, 17, 2.8);
+      }
 
-      // PLANTAS ACUÁTICAS VARIADAS + LUCES AZULES SUBMARINAS NOCTURNAS
+      // PLANTAS ACUÁTICAS + LUZ AZUL SUBMARINA SOLO NOCTURNA
       const aquaticGroup = new THREE.Group();
       const lilyPadMat = new THREE.MeshStandardMaterial({ color: 0x2f855a, roughness: 0.72, side: THREE.DoubleSide });
       const reedMat = new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.85 });
       const kelpMat = new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.78 });
       const subBlueMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.1, roughness: 0.35 });
       const lotusColors = [0xf9a8d4, 0xfde68a, 0xe0f2fe, 0xfbcfe8];
-
-      const animatedReeds = [];
-      const underwaterBlueLights = [];
+      const animatedReeds = [], underwaterBlueLights = [];
 
       function addLilyPad(x, z, r, withFlower) {
-        const g = new THREE.Group();
-        g.position.set(x, WATER_LEVEL + 0.025, z);
-        const pad = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.03, 14, 1, false, 0.3, Math.PI * 2 - 0.6), lilyPadMat);
-        g.add(pad);
+        const g = new THREE.Group(); g.position.set(x, WATER_LEVEL + 0.025, z);
+        g.add(new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.03, 14, 1, false, 0.3, Math.PI * 2 - 0.6), lilyPadMat));
         if (withFlower) {
           const fMat = new THREE.MeshStandardMaterial({ color: lotusColors[Math.floor(rng() * lotusColors.length)], roughness: 0.5 });
           for (let p = 0; p < 6; p++) {
             const a = (p / 6) * Math.PI * 2;
             const petal = new THREE.Mesh(new THREE.ConeGeometry(r * 0.24, r * 0.52, 5), fMat);
             petal.position.set(Math.cos(a) * r * 0.14, r * 0.22, Math.sin(a) * r * 0.14);
-            petal.rotation.z = -Math.cos(a) * 0.55; petal.rotation.x = Math.sin(a) * 0.55;
-            g.add(petal);
+            petal.rotation.z = -Math.cos(a) * 0.55; petal.rotation.x = Math.sin(a) * 0.55; g.add(petal);
           }
         }
         aquaticGroup.add(g);
@@ -664,69 +622,41 @@
       function addReedCluster(x, z, count, scale) {
         const baseY = getLandHeight(x, z);
         for (let i = 0; i < count; i++) {
-          const a = rng() * Math.PI * 2, d = rng() * 0.55;
-          const h = (0.85 + rng() * 1.15) * scale;
+          const a = rng() * Math.PI * 2, d = rng() * 0.55, h = (0.85 + rng() * 1.15) * scale;
           const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.045, h, 5), reedMat);
-          const sx = x + Math.cos(a) * d, sz = z + Math.sin(a) * d;
-          stalk.position.set(sx, Math.max(WATER_LEVEL - 0.35, baseY) + h * 0.45, sz);
+          stalk.position.set(x + Math.cos(a) * d, Math.max(WATER_LEVEL - 0.35, baseY) + h * 0.45, z + Math.sin(a) * d);
           aquaticGroup.add(stalk);
-          if (rng() > 0.45) {
-            const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.24, 6), new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 }));
-            tip.position.set(0, h * 0.42, 0); stalk.add(tip);
-          }
           animatedReeds.push({ mesh: stalk, phase: rng() * Math.PI * 2, amp: 0.04 + rng() * 0.05 });
         }
       }
 
       function addUnderwaterBluePlant(x, z, withPointLight) {
-        const g = new THREE.Group();
-        g.position.set(x, WATER_LEVEL - 0.72, z);
-        const strands = 4 + Math.floor(rng() * 3);
-        for (let i = 0; i < strands; i++) {
-          const a = (i / strands) * Math.PI * 2 + rng() * 0.5;
-          const h = 0.55 + rng() * 0.65;
+        const g = new THREE.Group(); g.position.set(x, WATER_LEVEL - 0.72, z);
+        for (let i = 0; i < 5; i++) {
+          const a = (i / 5) * Math.PI * 2 + rng() * 0.5, h = 0.55 + rng() * 0.65;
           const blade = new THREE.Mesh(new THREE.ConeGeometry(0.14, h, 6), i % 2 === 0 ? subBlueMat : kelpMat);
           blade.position.set(Math.cos(a) * 0.26, h * 0.35, Math.sin(a) * 0.26);
-          blade.rotation.z = -Math.cos(a) * 0.25; blade.rotation.x = Math.sin(a) * 0.25;
-          g.add(blade);
+          blade.rotation.z = -Math.cos(a) * 0.25; blade.rotation.x = Math.sin(a) * 0.25; g.add(blade);
         }
-        const halo = new THREE.Sprite(new THREE.SpriteMaterial({
-          map: blueGlowTex, color: 0x38bdf8, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false
-        }));
-        halo.position.set(0, 0.55, 0); halo.scale.set(3.2, 3.2, 1);
-        g.add(halo);
-        aquaticGroup.add(g);
-
+        const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: blueGlowTex, color: 0x38bdf8, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+        halo.position.set(0, 0.55, 0); halo.scale.set(3.2, 3.2, 1); g.add(halo); aquaticGroup.add(g);
         let light = null;
-        if (withPointLight) {
-          light = new THREE.PointLight(0x38bdf8, 0, 12.5, 1.55);
-          light.position.set(x, WATER_LEVEL + 0.55, z);
-          scene.add(light);
-        }
+        if (withPointLight) { light = new THREE.PointLight(0x38bdf8, 0, 12.5, 1.55); light.position.set(x, WATER_LEVEL + 0.55, z); scene.add(light); }
         underwaterBlueLights.push({ light, halo, phase: rng() * Math.PI * 2 });
       }
 
-      // Nenúfares en el lago
       for (let i = 0; i < 24; i++) {
-        const ang = (i / 24) * Math.PI * 2 + rng() * 0.2;
-        const rad = ISLAND_RADIUS + 2.0 + rng() * (LAKE_RADIUS - ISLAND_RADIUS - 3.6);
+        const ang = (i / 24) * Math.PI * 2 + rng() * 0.2, rad = ISLAND_RADIUS + 2.0 + rng() * (LAKE_RADIUS - ISLAND_RADIUS - 3.6);
         const lx = LAKE_CENTER.x + Math.cos(ang) * rad, lz = LAKE_CENTER.z + Math.sin(ang) * rad;
         if (isSwimWater(lx, lz)) addLilyPad(lx, lz, 0.34 + rng() * 0.28, rng() > 0.55);
       }
-      // Juncos y algas en orillas del lago y río
       for (let i = 0; i < 38; i++) {
-        const rx = i < 22
-          ? LAKE_CENTER.x + Math.cos((i / 22) * Math.PI * 2) * (LAKE_RADIUS - 1.1)
-          : BRIDGE_END_X + 1.5 + rng() * 26;
-        const rz = i < 22
-          ? LAKE_CENTER.z + Math.sin((i / 22) * Math.PI * 2) * (LAKE_RADIUS - 1.1)
-          : riverCenterZ(rx) + (rng() > 0.5 ? 1 : -1) * (RIVER_HALF_WIDTH - 0.55);
-        if (Math.hypot(rx - ISLAND_CENTER.x, rz - ISLAND_CENTER.z) < ISLAND_RADIUS + 1.2) continue;
-        if (isOnBridgeDeck(rx, rz)) continue;
+        const rx = i < 22 ? LAKE_CENTER.x + Math.cos((i / 22) * Math.PI * 2) * (LAKE_RADIUS - 1.1) : BRIDGE_END_X + 1.5 + rng() * 26;
+        const rz = i < 22 ? LAKE_CENTER.z + Math.sin((i / 22) * Math.PI * 2) * (LAKE_RADIUS - 1.1) : riverCenterZ(rx) + (rng() > 0.5 ? 1 : -1) * (RIVER_HALF_WIDTH - 0.55);
+        if (Math.hypot(rx - ISLAND_CENTER.x, rz - ISLAND_CENTER.z) < ISLAND_RADIUS + 1.2 || isOnBridgeDeck(rx, rz)) continue;
         addReedCluster(rx, rz, 3 + Math.floor(rng() * 3), 0.8 + rng() * 0.45);
       }
-      // Plantas submarinas con luz dinámica azul a lo largo del río y lago
-      const blueSpots = [
+      for (const [bx, bz, hasLight] of [
         [BRIDGE_END_X + 3.0, riverCenterZ(BRIDGE_END_X + 3.0), true],
         [BRIDGE_END_X + 8.5, riverCenterZ(BRIDGE_END_X + 8.5), true],
         [BRIDGE_END_X + 14.0, riverCenterZ(BRIDGE_END_X + 14.0), true],
@@ -735,91 +665,140 @@
         [LAKE_CENTER.x - 8.5, LAKE_CENTER.z + 5.5, true],
         [LAKE_CENTER.x + 2.0, LAKE_CENTER.z + 9.6, false],
         [LAKE_CENTER.x - 6.0, LAKE_CENTER.z - 9.8, false]
-      ];
-      for (const [bx, bz, hasLight] of blueSpots) addUnderwaterBluePlant(bx, bz, hasLight);
+      ]) addUnderwaterBluePlant(bx, bz, hasLight);
       scene.add(aquaticGroup);
 
-      // PATOS QUE NADAN SOLO EN EL AGUA (sin atravesar tierra)
+      // PATOS QUE NADAN SOLO EN EL AGUA
       const duckBodyMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 });
       const duckHeadMat = new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.5 });
       const duckBeakMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.5 });
       const ducks = [];
-
-      function createDuckMesh() {
+      for (let i = 0; i < 8; i++) {
+        const coords = [
+          [LAKE_CENTER.x + 7.5, LAKE_CENTER.z - 2.0], [LAKE_CENTER.x + 9.2, LAKE_CENTER.z + 2.2],
+          [LAKE_CENTER.x - 7.8, LAKE_CENTER.z - 3.5], [LAKE_CENTER.x - 6.5, LAKE_CENTER.z + 6.8],
+          [BRIDGE_END_X + 4.2, riverCenterZ(BRIDGE_END_X + 4.2)], [BRIDGE_END_X + 10.5, riverCenterZ(BRIDGE_END_X + 10.5)],
+          [BRIDGE_END_X + 16.2, riverCenterZ(BRIDGE_END_X + 16.2)], [BRIDGE_END_X + 21.8, riverCenterZ(BRIDGE_END_X + 21.8)]
+        ];
+        const [dx, dz] = coords[i];
         const g = new THREE.Group();
-        const body = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), duckBodyMat);
-        body.scale.set(0.85, 0.72, 1.35); body.position.set(0, 0.08, 0);
-        const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), duckHeadMat);
-        head.position.set(0, 0.25, 0.24);
-        const beak = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.16, 6), duckBeakMat);
-        beak.rotation.x = Math.PI * 0.5; beak.position.set(0, 0.23, 0.38);
-        g.add(body, head, beak);
-        return g;
+        const body = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), duckBodyMat); body.scale.set(0.85, 0.72, 1.35); body.position.set(0, 0.08, 0);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), duckHeadMat); head.position.set(0, 0.25, 0.24);
+        const beak = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.16, 6), duckBeakMat); beak.rotation.x = Math.PI * 0.5; beak.position.set(0, 0.23, 0.38);
+        g.add(body, head, beak); g.position.set(dx, WATER_LEVEL + 0.02, dz); scene.add(g);
+        ducks.push({ mesh: g, x: dx, z: dz, heading: rng() * Math.PI * 2, speed: 0.72 + rng() * 0.35, phase: i * 1.4 });
       }
 
-      const duckSpawnCoords = [
-        [LAKE_CENTER.x + 7.5, LAKE_CENTER.z - 2.0],
-        [LAKE_CENTER.x + 9.2, LAKE_CENTER.z + 2.2],
-        [LAKE_CENTER.x - 7.8, LAKE_CENTER.z - 3.5],
-        [LAKE_CENTER.x - 6.5, LAKE_CENTER.z + 6.8],
-        [BRIDGE_END_X + 4.2, riverCenterZ(BRIDGE_END_X + 4.2)],
-        [BRIDGE_END_X + 10.5, riverCenterZ(BRIDGE_END_X + 10.5)],
-        [BRIDGE_END_X + 16.2, riverCenterZ(BRIDGE_END_X + 16.2)],
-        [BRIDGE_END_X + 21.8, riverCenterZ(BRIDGE_END_X + 21.8)]
-      ];
-      for (let i = 0; i < duckSpawnCoords.length; i++) {
-        const [dx, dz] = duckSpawnCoords[i];
-        const mesh = createDuckMesh();
-        mesh.position.set(dx, WATER_LEVEL + 0.02, dz);
-        scene.add(mesh);
-        ducks.push({ mesh, x: dx, z: dz, heading: rng() * Math.PI * 2, speed: 0.72 + rng() * 0.35, phase: i * 1.4 });
+      // SPAWN SEGURO EN TIERRA + MODELOS MEJORADOS DE ANIMALES
+      function isSafeLand(x, z) {
+        if (Math.hypot(x, z) > DOME_RADIUS - 5.5) return false;
+        if (Math.hypot(x - ISLAND_CENTER.x, z - ISLAND_CENTER.z) < ISLAND_RADIUS + 2.2) return false;
+        if (isOnBridgeDeck(x, z)) return false;
+        if (distToWaterEdge(x, z) < 2.2) return false;
+        if (getLandHeight(x, z) < WATER_LEVEL + 0.35) return false;
+        for (const t of TREE_COLLIDERS) { if (Math.hypot(x - t.x, z - t.z) < t.radius + 1.4) return false; }
+        return true;
       }
 
-      // ANIMALES TERRESTRES (conejos, vacas, ovejas)
-      const landAnimals = [];
-      function createAnimalMesh(kind) {
-        const g = new THREE.Group();
-        if (kind === "cow") {
-          const mat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.85 });
-          const spotMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 });
-          const body = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.56, 1.15), mat); body.position.set(0, 0.62, 0);
-          const spot = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.34, 0.5), spotMat); spot.position.set(0, 0.7, 0.1);
-          const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.48), mat); head.position.set(0, 0.78, 0.76);
-          const legGeo = new THREE.BoxGeometry(0.14, 0.42, 0.14);
-          for (const lx of [-0.22, 0.22]) for (const lz of [-0.38, 0.38]) { const leg = new THREE.Mesh(legGeo, spotMat); leg.position.set(lx, 0.21, lz); g.add(leg); }
-          g.add(body, spot, head);
-        } else if (kind === "sheep") {
-          const woolMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.96 });
-          const faceMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.85 });
-          const body = new THREE.Mesh(new THREE.DodecahedronGeometry(0.42, 1), woolMat); body.scale.set(0.95, 0.82, 1.25); body.position.set(0, 0.48, 0);
-          const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), faceMat); head.position.set(0, 0.58, 0.5);
-          const legGeo = new THREE.CylinderGeometry(0.05, 0.05, 0.3, 6);
-          for (const lx of [-0.16, 0.16]) for (const lz of [-0.24, 0.24]) { const leg = new THREE.Mesh(legGeo, faceMat); leg.position.set(lx, 0.15, lz); g.add(leg); }
-          g.add(body, head);
-        } else {
-          const furMat = new THREE.MeshStandardMaterial({ color: rng() > 0.5 ? 0xd6b494 : 0xe2e8f0, roughness: 0.9 });
-          const body = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 8), furMat); body.scale.set(0.85, 0.8, 1.25); body.position.set(0, 0.16, 0);
-          const head = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), furMat); head.position.set(0, 0.26, 0.17);
-          const earGeo = new THREE.BoxGeometry(0.04, 0.18, 0.05);
-          const earL = new THREE.Mesh(earGeo, furMat); earL.position.set(-0.05, 0.4, 0.14); earL.rotation.x = -0.2;
-          const earR = new THREE.Mesh(earGeo, furMat); earR.position.set(0.05, 0.4, 0.14); earR.rotation.x = -0.2;
-          g.add(body, head, earL, earR);
+      function findSafeLandSpot(preferredX, preferredZ) {
+        if (isSafeLand(preferredX, preferredZ)) return [preferredX, preferredZ];
+        for (let attempt = 0; attempt < 180; attempt++) {
+          const ang = rng() * Math.PI * 2;
+          const rad = 11 + rng() * (DOME_RADIUS - 18);
+          const x = Math.cos(ang) * rad, z = Math.sin(ang) * rad;
+          if (isSafeLand(x, z)) return [x, z];
         }
-        return g;
+        return [14, 12];
       }
 
-      const animalSpecs = [
-        ["cow", 14, 8], ["cow", 22, 12], ["cow", -26, 28],
-        ["sheep", 11, -18], ["sheep", 18, -22], ["sheep", -30, -14], ["sheep", 30, 6],
-        ["rabbit", 9, 4], ["rabbit", 16, -5], ["rabbit", -21, 16], ["rabbit", 25, -14], ["rabbit", 6, 18], ["rabbit", -24, -26]
+      const landAnimals = [];
+      function createImprovedAnimalMesh(kind) {
+        const g = new THREE.Group();
+        const legs = [];
+        if (kind === "cow") {
+          const mat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.82 });
+          const spotMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.88 });
+          const snoutMat = new THREE.MeshStandardMaterial({ color: 0xfbcfe8, roughness: 0.7 });
+          const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.66, 6, 10), mat); body.rotation.x = Math.PI * 0.5; body.position.set(0, 0.68, 0);
+          const spotA = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 8), spotMat); spotA.scale.set(1.15, 0.7, 0.95); spotA.position.set(0.22, 0.74, 0.08);
+          const spotB = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), spotMat); spotB.scale.set(1.1, 0.65, 0.9); spotB.position.set(-0.22, 0.72, -0.22);
+          const neck = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.36, 0.34), mat); neck.position.set(0, 0.82, 0.52);
+          const head = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.38, 0.44), mat); head.position.set(0, 0.94, 0.76);
+          const snout = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, 0.14), snoutMat); snout.position.set(0, 0.86, 1.0);
+          const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 0.48, 6), spotMat); tail.position.set(0, 0.62, -0.68); tail.rotation.x = 0.45;
+          const legGeo = new THREE.BoxGeometry(0.14, 0.48, 0.14);
+          for (const lx of [-0.21, 0.21]) for (const lz of [-0.36, 0.36]) {
+            const leg = new THREE.Mesh(legGeo, (lx > 0 && lz < 0) ? spotMat : mat); leg.position.set(lx, 0.24, lz); g.add(leg); legs.push(leg);
+          }
+          g.add(body, spotA, spotB, neck, head, snout, tail);
+        } else if (kind === "sheep") {
+          const woolMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.96 });
+          const faceMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.84 });
+          const body = new THREE.Mesh(new THREE.DodecahedronGeometry(0.42, 1), woolMat); body.scale.set(0.95, 0.85, 1.28); body.position.set(0, 0.52, 0);
+          const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(0.28, 1), woolMat); puff.position.set(0, 0.76, 0.12);
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 10), faceMat); head.scale.set(0.92, 0.92, 1.18); head.position.set(0, 0.64, 0.54);
+          const earL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 0.07), faceMat); earL.position.set(-0.2, 0.68, 0.5);
+          const earR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 0.07), faceMat); earR.position.set(0.2, 0.68, 0.5);
+          const legGeo = new THREE.CylinderGeometry(0.055, 0.045, 0.34, 6);
+          for (const lx of [-0.16, 0.16]) for (const lz of [-0.24, 0.24]) {
+            const leg = new THREE.Mesh(legGeo, faceMat); leg.position.set(lx, 0.17, lz); g.add(leg); legs.push(leg);
+          }
+          g.add(body, puff, head, earL, earR);
+        } else {
+          const furMat = new THREE.MeshStandardMaterial({ color: rng() > 0.45 ? 0xd6b494 : 0xf1f5f9, roughness: 0.88 });
+          const innerEarMat = new THREE.MeshStandardMaterial({ color: 0xfbcfe8, roughness: 0.75 });
+          const body = new THREE.Mesh(new THREE.SphereGeometry(0.19, 10, 10), furMat); body.scale.set(0.84, 0.82, 1.32); body.position.set(0, 0.2, 0);
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 10), furMat); head.position.set(0, 0.33, 0.2);
+          const earGeo = new THREE.BoxGeometry(0.048, 0.22, 0.055);
+          const earL = new THREE.Mesh(earGeo, furMat); earL.position.set(-0.055, 0.5, 0.16); earL.rotation.x = -0.18;
+          const earR = new THREE.Mesh(earGeo, furMat); earR.position.set(0.055, 0.5, 0.16); earR.rotation.x = -0.18;
+          const inL = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.15, 0.02), innerEarMat); inL.position.set(-0.055, 0.5, 0.18); inL.rotation.x = -0.18;
+          const inR = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.15, 0.02), innerEarMat); inR.position.set(0.055, 0.5, 0.18); inR.rotation.x = -0.18;
+          const tail = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 })); tail.position.set(0, 0.22, -0.25);
+          const legGeo = new THREE.BoxGeometry(0.06, 0.12, 0.11);
+          for (const lx of [-0.09, 0.09]) for (const lz of [-0.14, 0.13]) {
+            const leg = new THREE.Mesh(legGeo, furMat); leg.position.set(lx, 0.06, lz); g.add(leg); legs.push(leg);
+          }
+          g.add(body, head, earL, earR, inL, inR, tail);
+        }
+        return { mesh: g, legs };
+      }
+
+      const animalSeeds = [
+        ["cow", 14, 8], ["cow", 22, 12], ["cow", -24, 34],
+        ["sheep", 11, -18], ["sheep", 18, -22], ["sheep", -36, -6], ["sheep", 30, 6],
+        ["rabbit", 9, 4], ["rabbit", 16, -5], ["rabbit", 25, -14], ["rabbit", 6, 18], ["rabbit", -32, 26], ["rabbit", 34, 18]
       ];
-      for (let i = 0; i < animalSpecs.length; i++) {
-        const [kind, ax, az] = animalSpecs[i];
-        const mesh = createAnimalMesh(kind);
-        const ay = getLandHeight(ax, az);
-        mesh.position.set(ax, ay, az);
+      for (let i = 0; i < animalSeeds.length; i++) {
+        const [kind, px0, pz0] = animalSeeds[i];
+        const [ax, az] = findSafeLandSpot(px0, pz0);
+        const { mesh, legs } = createImprovedAnimalMesh(kind);
+        mesh.position.set(ax, getLandHeight(ax, az), az);
         scene.add(mesh);
-        landAnimals.push({ kind, mesh, x: ax, z: az, heading: rng() * Math.PI * 2, speed: kind === "rabbit" ? 1.35 : 0.52, phase: i * 1.1 });
+        landAnimals.push({ kind, mesh, legs, x: ax, z: az, heading: rng() * Math.PI * 2, speed: kind === "rabbit" ? 1.25 : 0.48, phase: i * 1.1 });
+      }
+
+      // PÁJAROS DENTRO DEL DOMO (vuelan, aterrizan en copas de árboles y en tierra)
+      const birdWingMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6, side: THREE.DoubleSide });
+      const birdBodyMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.55 });
+      const birds = [];
+      for (let i = 0; i < 12; i++) {
+        const g = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.36, 6), birdBodyMat); body.rotation.x = Math.PI * 0.5;
+        const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.03, 0.16), birdWingMat); wingL.position.set(-0.2, 0.02, 0);
+        const wingR = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.03, 0.16), birdWingMat); wingR.position.set(0.2, 0.02, 0);
+        g.add(body, wingL, wingR);
+        const ang = (i / 12) * Math.PI * 2;
+        const r = 14 + rng() * 24;
+        const bx = Math.cos(ang) * r, bz = Math.sin(ang) * r, by = 10 + rng() * 14;
+        g.position.set(bx, by, bz);
+        scene.add(g);
+        birds.push({
+          mesh: g, wingL, wingR, x: bx, y: by, z: bz,
+          heading: ang + Math.PI * 0.5, speed: 3.6 + rng() * 1.8,
+          state: "fly", timer: 4 + rng() * 7,
+          perchTarget: null, phase: i * 1.3
+        });
       }
 
       // Arbustos + luciérnagas + iluminación verde tenue nocturna
@@ -1069,7 +1048,6 @@
       }
 
       function updateWildlife(dt, nightFactor) {
-        // Plantas acuáticas y luz azul submarina solo perceptible de noche
         for (const r of animatedReeds) r.mesh.rotation.z = Math.sin(worldTime * 1.6 + r.phase) * r.amp;
         subBlueMat.emissiveIntensity = 0.04 + nightFactor * 1.85;
         for (const ul of underwaterBlueLights) {
@@ -1077,41 +1055,77 @@
           if (ul.light) ul.light.intensity = nightFactor * 4.4 * pulse;
           ul.halo.material.opacity = nightFactor * 0.55 * pulse;
         }
+        for (const pl of perimeterLights) {
+          const flicker = 0.85 + 0.15 * Math.sin(worldTime * 2.7 + pl.phase);
+          pl.light.intensity = nightFactor * pl.maxIntensity * flicker;
+          pl.halo.material.opacity = nightFactor * 0.65 * flicker;
+        }
 
         // Patos estrictamente en el agua
         for (let i = 0; i < ducks.length; i++) {
           const d = ducks[i];
-          const nx = d.x + Math.sin(d.heading) * d.speed * dt;
-          const nz = d.z + Math.cos(d.heading) * d.speed * dt;
+          const nx = d.x + Math.sin(d.heading) * d.speed * dt, nz = d.z + Math.cos(d.heading) * d.speed * dt;
           let blocked = !isSwimWater(nx, nz);
-          for (let j = 0; j < ducks.length; j++) {
-            if (i !== j && Math.hypot(nx - ducks[j].x, nz - ducks[j].z) < 0.85) { blocked = true; break; }
-          }
-          if (blocked) {
-            d.heading = wrapAngle(d.heading + 1.15 + (i % 2 === 0 ? 0.35 : -0.35));
-          } else {
-            d.x = nx; d.z = nz;
-            d.heading = wrapAngle(d.heading + Math.sin(worldTime * 0.45 + d.phase) * 0.14 * dt);
-          }
+          for (let j = 0; j < ducks.length; j++) { if (i !== j && Math.hypot(nx - ducks[j].x, nz - ducks[j].z) < 0.85) { blocked = true; break; } }
+          if (blocked) d.heading = wrapAngle(d.heading + 1.15 + (i % 2 === 0 ? 0.35 : -0.35));
+          else { d.x = nx; d.z = nz; d.heading = wrapAngle(d.heading + Math.sin(worldTime * 0.45 + d.phase) * 0.14 * dt); }
           d.mesh.position.set(d.x, WATER_LEVEL + 0.02 + Math.sin(worldTime * 3.0 + d.phase) * 0.025, d.z);
-          d.mesh.rotation.y = d.heading;
-          d.mesh.rotation.z = Math.sin(worldTime * 4.2 + d.phase) * 0.06;
+          d.mesh.rotation.y = d.heading; d.mesh.rotation.z = Math.sin(worldTime * 4.2 + d.phase) * 0.06;
         }
 
-        // Animales terrestres
+        // Animales terrestres con patas animadas y suelo estricto
         for (const a of landAnimals) {
-          const nx = a.x + Math.sin(a.heading) * a.speed * dt;
-          const nz = a.z + Math.cos(a.heading) * a.speed * dt;
-          if (!canWalkTo(nx, nz)) {
-            a.heading = wrapAngle(a.heading + 1.6);
+          const nx = a.x + Math.sin(a.heading) * a.speed * dt, nz = a.z + Math.cos(a.heading) * a.speed * dt;
+          if (!isSafeLand(nx, nz)) {
+            a.heading = wrapAngle(a.heading + 1.55);
           } else {
             a.x = nx; a.z = nz;
             a.heading = wrapAngle(a.heading + Math.cos(worldTime * 0.35 + a.phase) * 0.18 * dt);
           }
           const ay = getLandHeight(a.x, a.z);
-          const hop = a.kind === "rabbit" ? Math.abs(Math.sin(worldTime * 7.5 + a.phase)) * 0.12 : Math.abs(Math.sin(worldTime * 4.2 + a.phase)) * 0.03;
+          const hop = a.kind === "rabbit" ? Math.abs(Math.sin(worldTime * 7.2 + a.phase)) * 0.11 : 0;
           a.mesh.position.set(a.x, ay + hop, a.z);
           a.mesh.rotation.y = a.heading;
+          a.legs.forEach((leg, li) => { leg.rotation.x = Math.sin(worldTime * (a.kind === "rabbit" ? 7.2 : 4.5) + a.phase + li * Math.PI) * 0.35; });
+        }
+
+        // Pájaros dentro del domo: vuelo, copa de árbol y tierra
+        for (const b of birds) {
+          b.timer -= dt;
+          if (b.state === "fly") {
+            const nx = b.x + Math.sin(b.heading) * b.speed * dt;
+            const nz = b.z + Math.cos(b.heading) * b.speed * dt;
+            if (Math.hypot(nx, nz) > DOME_RADIUS - 4.0) b.heading = wrapAngle(b.heading + Math.PI * 0.78);
+            else { b.x = nx; b.z = nz; }
+            const targetY = 9.5 + Math.sin(worldTime * 0.8 + b.phase) * 4.5;
+            b.y += (targetY - b.y) * 0.04;
+            b.wingL.rotation.z = Math.sin(worldTime * 14 + b.phase) * 0.65;
+            b.wingR.rotation.z = -b.wingL.rotation.z;
+            if (b.timer <= 0) {
+              if (rng() > 0.35 && TREE_PERCHES.length > 0) {
+                b.state = "perchTree";
+                b.perchTarget = TREE_PERCHES[Math.floor(rng() * TREE_PERCHES.length)];
+                b.timer = 5 + rng() * 8;
+              } else {
+                const ang = rng() * Math.PI * 2, rad = 12 + rng() * (DOME_RADIUS - 20);
+                const tx = Math.cos(ang) * rad, tz = Math.sin(ang) * rad;
+                if (isSafeLand(tx, tz)) {
+                  b.state = "perchGround";
+                  b.perchTarget = { x: tx, y: getLandHeight(tx, tz) + 0.14, z: tz };
+                  b.timer = 4 + rng() * 6;
+                } else b.timer = 4;
+              }
+            }
+          } else {
+            const pt = b.perchTarget;
+            b.x += (pt.x - b.x) * 0.06;
+            b.y += (pt.y - b.y) * 0.06;
+            b.z += (pt.z - b.z) * 0.06;
+            b.wingL.rotation.z = 0.08; b.wingR.rotation.z = -0.08;
+            if (b.timer <= 0) { b.state = "fly"; b.timer = 5 + rng() * 8; b.heading = wrapAngle(b.heading + (rng() - 0.5) * 1.4); }
+          }
+          b.mesh.position.set(b.x, b.y, b.z);
+          b.mesh.rotation.y = b.heading;
         }
       }
 
@@ -1227,7 +1241,7 @@
         }
         lPos.needsUpdate = true;
 
-        islandLampLight.intensity = nightFactor * 3.2; lanternMat.emissiveIntensity = 0.2 + nightFactor * 1.8; bulbHalo.material.opacity = 0.1 + nightFactor * 0.68;
+        lanternMat.emissiveIntensity = 0.2 + nightFactor * 1.9;
         bushMat.emissiveIntensity = nightFactor * 0.07; fireflyMat.opacity = nightFactor * (0.48 + Math.sin(worldTime * 2.4) * 0.2); fireflyPoints.visible = nightFactor > 0.04;
         if (fireflyPoints.visible) {
           const fPos = fireflyGeo.attributes.position;
@@ -1243,8 +1257,8 @@
         tmpSkyColor.copy(tmpNightColor).lerp(tmpDayColor, dayFactor).lerp(tmpSunsetColor, sunsetFactor * 0.62);
         scene.background.copy(tmpSkyColor); scene.fog.color.copy(tmpSkyColor);
 
-        sunLight.intensity = 0.24 + dayFactor * 1.25 + sunsetFactor * 0.35; sunLight.color.setHex(0xfff1d6).lerp(tmpSunsetColor, sunsetFactor * 0.45);
-        ambientLight.intensity = 0.32 + dayFactor * 0.42 + sunsetFactor * 0.14; starMat.opacity = Math.max(0.06, Math.pow(nightFactor, 1.35) * 0.96);
+        sunLight.intensity = 0.28 + dayFactor * 1.25 + sunsetFactor * 0.35; sunLight.color.setHex(0xfff1d6).lerp(tmpSunsetColor, sunsetFactor * 0.45);
+        ambientLight.intensity = 0.38 + dayFactor * 0.42 + sunsetFactor * 0.14; starMat.opacity = Math.max(0.06, Math.pow(nightFactor, 1.35) * 0.96);
 
         sunGroup.position.copy(sunPos); sunGroup.lookAt(0, 0, 0); sunRing.rotation.z = worldTime * 0.15;
         const sunVis = smoothstep(-0.16, 0.06, sunElev); sunGroup.visible = sunVis > 0.02; sunCoreMat.opacity = sunVis;
