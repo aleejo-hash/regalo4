@@ -8,7 +8,7 @@
     :root {
       --accent: #fb7185;
       --accent-2: #fde68a;
-      --panel: rgba(16, 11, 28, 0.76);
+      --panel: rgba(14, 10, 24, 0.78);
       --border: rgba(255, 228, 238, 0.28);
     }
 
@@ -204,8 +204,6 @@
   </style>
 </head>
 <body>
-  <canvas id="scene"></canvas>
-
   <div class="hud-top">
     <div class="pill">
       <span id="seasonBadge">Primavera</span>
@@ -247,10 +245,9 @@
     <button class="primary" id="enterBtn" type="button">Entrar</button>
   </section>
 
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
   <script>
     (function () {
-      const canvas = document.getElementById("scene");
-      const ctx = canvas.getContext("2d", { alpha: false });
       const seasonBadge = document.getElementById("seasonBadge");
       const phaseBadge = document.getElementById("phaseBadge");
       const timerBadge = document.getElementById("timerBadge");
@@ -276,79 +273,58 @@
       const DAY_DURATION = 60;
       const NIGHT_DURATION = 60;
       const CYCLE_DURATION = DAY_DURATION + NIGHT_DURATION;
-      const DOME_RADIUS = 13.5;
+      const DOME_RADIUS = 42;
+      const WATER_LEVEL = -0.35;
 
       const SEASONS = [
         {
           name: "Primavera",
           accent: "#f472b6", accent2: "#fbcfe8",
           panel: "rgba(33, 14, 29, 0.78)", border: "rgba(249, 168, 212, 0.38)",
-          rib: "rgba(255, 212, 232, 0.34)",
-          grassNight: "#162a22", grassDay: "#4d8c57",
-          pathNight: "#4c4149", pathDay: "#cbb8a6",
-          waterNight: "#163b4c", waterDay: "#4ea8de",
-          canopy: ["#f472b6", "#fb7185", "#86efac", "#fbcfe8"],
-          skyNightTop: "#090616", skyNightBot: "#2a1333",
-          skyDayTop: "#5288ba", skyDayBot: "#f6c1d3",
-          hasParticles: false
+          grass: 0x4b8f56, water: 0x3fa7d6, rib: 0xffd6e7,
+          canopy: [0xf472b6, 0xfb7185, 0x86efac, 0xfbcfe8],
+          skyNight: 0x0b0718, skyDay: 0x6ea8d6, hasParticles: false
         },
         {
           name: "Verano",
           accent: "#38bdf8", accent2: "#fde68a",
           panel: "rgba(10, 26, 38, 0.78)", border: "rgba(125, 211, 252, 0.38)",
-          rib: "rgba(186, 230, 253, 0.32)",
-          grassNight: "#112b20", grassDay: "#3a7d44",
-          pathNight: "#4f4739", pathDay: "#d6c39e",
-          waterNight: "#114b5f", waterDay: "#2ec4b6",
-          canopy: ["#15803d", "#22c55e", "#4ade80", "#166534"],
-          skyNightTop: "#050b1a", skyNightBot: "#14304c",
-          skyDayTop: "#2b79c7", skyDayBot: "#fef08a",
-          hasParticles: false
+          grass: 0x3a7d44, water: 0x2ec4b6, rib: 0xbae6fd,
+          canopy: [0x15803d, 0x22c55e, 0x4ade80, 0x166534],
+          skyNight: 0x060c1d, skyDay: 0x3b8fd1, hasParticles: false
         },
         {
           name: "Otoño",
           accent: "#fb923c", accent2: "#fde68a",
           panel: "rgba(36, 17, 11, 0.8)", border: "rgba(253, 186, 116, 0.38)",
-          rib: "rgba(254, 215, 170, 0.34)",
-          grassNight: "#271812", grassDay: "#7a532d",
-          pathNight: "#543b2c", pathDay: "#b88d68",
-          waterNight: "#25313d", waterDay: "#5c7a89",
-          canopy: ["#ea580c", "#d97706", "#b91c1c", "#f59e0b"],
-          skyNightTop: "#120712", skyNightBot: "#3d1a1a",
-          skyDayTop: "#5d6a96", skyDayBot: "#f4a261",
-          hasParticles: true
+          grass: 0x8a6035, water: 0x5c7a89, rib: 0xfed7aa,
+          canopy: [0xea580c, 0xd97706, 0xb91c1c, 0xf59e0b],
+          skyNight: 0x140814, skyDay: 0xc28a6b, hasParticles: true
         },
         {
           name: "Invierno",
           accent: "#93c5fd", accent2: "#e0f2fe",
           panel: "rgba(11, 20, 38, 0.8)", border: "rgba(186, 230, 253, 0.38)",
-          rib: "rgba(224, 242, 254, 0.4)",
-          grassNight: "#1e2c3d", grassDay: "#c8d9e6",
-          pathNight: "#3c4b5c", pathDay: "#9fb3c8",
-          waterNight: "#19384d", waterDay: "#74a8c9",
-          canopy: ["#cbd5e1", "#e2e8f0", "#94a3b8", "#f1f5f9"],
-          skyNightTop: "#040814", skyNightBot: "#1a2b4c",
-          skyDayTop: "#678bb3", skyDayBot: "#e0f2fe",
-          hasParticles: false
+          grass: 0xd0e0eb, water: 0x74a8c9, rib: 0xe0f2fe,
+          canopy: [0xcbd5e1, 0xe2e8f0, 0x94a3b8, 0xf1f5f9],
+          skyNight: 0x050a18, skyDay: 0x8fb2d4, hasParticles: false
         }
       ];
 
       const SPECIAL_STARS = [
-        { title: "Día 1", msg: "Tu risa me arregla el día sin intentarlo.", yaw: 0.0, pitch: 0.52, color: "#fde68a", accent: "#fb7185", rays: 8, rings: 1 },
-        { title: "Día 2", msg: "Hablar contigo de noche es mi plan favorito.", yaw: 0.58, pitch: 0.64, color: "#f9a8d4", accent: "#c084fc", rays: 6, rings: 2 },
-        { title: "Día 3", msg: "La distancia no le quita peso a lo nuestro.", yaw: 1.16, pitch: 0.44, color: "#93c5fd", accent: "#f472b6", rays: 4, rings: 2 },
-        { title: "Día 4", msg: "Guardo cada detalle chiquito que me mandas.", yaw: 1.74, pitch: 0.72, color: "#fca5a5", accent: "#fde68a", rays: 10, rings: 1 },
-        { title: "Día 5", msg: "Contigo hasta el silencio se siente cómodo.", yaw: 2.34, pitch: 0.50, color: "#c4b5fd", accent: "#93c5fd", rays: 6, rings: 1 },
-        { title: "Día 6", msg: "Cada día que pasa es uno menos para verte.", yaw: 2.94, pitch: 0.68, color: "#6ee7b7", accent: "#fde68a", rays: 8, rings: 2 },
-        { title: "Día 7", msg: "Me encanta tu forma de ser, tal cual.", yaw: -2.65, pitch: 0.46, color: "#fda4af", accent: "#fff1f2", rays: 12, rings: 1 },
-        { title: "Día 8", msg: "Nuestras charlas largas son oro puro.", yaw: -2.05, pitch: 0.66, color: "#7dd3fc", accent: "#c4b5fd", rays: 4, rings: 2 },
-        { title: "Día 9", msg: "Elegirnos bonito siempre va a valer la pena.", yaw: -1.45, pitch: 0.52, color: "#fef08a", accent: "#fb923c", rays: 8, rings: 2 },
-        { title: "Día 10", msg: "Gracias por estar ahí cuando más lo necesito.", yaw: -0.92, pitch: 0.74, color: "#e9d5ff", accent: "#f9a8d4", rays: 6, rings: 1 },
-        { title: "Día 11", msg: "El abrazo que te debo va a ser gigante.", yaw: -0.46, pitch: 0.42, color: "#fdba74", accent: "#fb7185", rays: 10, rings: 2 },
-        { title: "Día 12", msg: "Si pido un deseo en el cielo, eres tú.", yaw: 0.25, pitch: 0.86, color: "#fff1f2", accent: "#fde68a", rays: 12, rings: 2 }
+        { title: "Día 1", msg: "Tu risa me arregla el día sin intentarlo.", yaw: 0.0, pitch: 0.52, color: 0xfde68a },
+        { title: "Día 2", msg: "Hablar contigo de noche es mi plan favorito.", yaw: 0.58, pitch: 0.64, color: 0xf9a8d4 },
+        { title: "Día 3", msg: "La distancia no le quita peso a lo nuestro.", yaw: 1.16, pitch: 0.44, color: 0x93c5fd },
+        { title: "Día 4", msg: "Guardo cada detalle chiquito que me mandas.", yaw: 1.74, pitch: 0.72, color: 0xfca5a5 },
+        { title: "Día 5", msg: "Contigo hasta el silencio se siente cómodo.", yaw: 2.34, pitch: 0.50, color: 0xc4b5fd },
+        { title: "Día 6", msg: "Cada día que pasa es uno menos para verte.", yaw: 2.94, pitch: 0.68, color: 0x6ee7b7 },
+        { title: "Día 7", msg: "Me encanta tu forma de ser, tal cual.", yaw: -2.65, pitch: 0.46, color: 0xfda4af },
+        { title: "Día 8", msg: "Nuestras charlas largas son oro puro.", yaw: -2.05, pitch: 0.66, color: 0x7dd3fc },
+        { title: "Día 9", msg: "Elegirnos bonito siempre va a valer la pena.", yaw: -1.45, pitch: 0.52, color: 0xfef08a },
+        { title: "Día 10", msg: "Gracias por estar ahí cuando más lo necesito.", yaw: -0.92, pitch: 0.74, color: 0xe9d5ff },
+        { title: "Día 11", msg: "El abrazo que te debo va a ser gigante.", yaw: -0.46, pitch: 0.42, color: 0xfdba74 },
+        { title: "Día 12", msg: "Si pido un deseo en el cielo, eres tú.", yaw: 0.25, pitch: 0.86, color: 0xfff1f2 }
       ];
-
-      const CONSTELLATIONS = [[0,1,2,3],[4,5,6],[7,8,9,10],[0,11,5],[3,11,8]];
 
       const METEOR_EVENTS = [
         "Pide un deseo rápido, esto pasa una vez.",
@@ -357,76 +333,276 @@
         "Directo a tu bandeja de recuerdos bonitos."
       ];
 
-      const bgStars = Array.from({ length: 360 }, (_, i) => ({
-        yaw: (Math.random() * 2 - 1) * Math.PI,
-        pitch: 0.06 + Math.pow(Math.random(), 0.7) * (Math.PI * 0.46),
-        size: 0.8 + (i % 4) * 0.5,
-        tw: Math.random() * Math.PI * 2,
-        spd: 0.02 + Math.random() * 0.04,
-        col: i % 5 === 0 ? "#fde68a" : (i % 8 === 0 ? "#bae6fd" : "#ffffff")
-      }));
+      // --- Three.js Scene Setup ---
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0b0718);
+      scene.fog = new THREE.FogExp2(0x0b0718, 0.011);
 
-      // Árboles detallados con clusters de copa y raíces
-      const trees = Array.from({ length: 18 }, (_, i) => {
-        const ang = (i / 18) * Math.PI * 2 + (i % 2) * 0.14;
-        const dist = 7.4 + (i % 3) * 2.1;
-        const x = Math.cos(ang) * dist;
-        const z = Math.sin(ang) * dist;
-        // Evitar poner árboles encima del río central o estanques
-        const nearRiver = Math.abs(x - Math.sin(z * 0.35) * 2.4) < 2.2;
-        return {
-          x: nearRiver ? x + 2.6 : x,
-          z,
-          h: 2.3 + (i % 4) * 0.55,
-          trunkW: 0.22 + (i % 3) * 0.05,
-          clusters: [
-            { dx: 0, dy: 0.35, dz: 0, r: 1.25, c: 0 },
-            { dx: -0.7, dy: 0.0, dz: 0.35, r: 0.92, c: 1 },
-            { dx: 0.72, dy: 0.05, dz: -0.25, r: 0.95, c: 2 },
-            { dx: 0.1, dy: 0.95, dz: 0.1, r: 0.82, c: 3 }
-          ]
-        };
+      const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 220);
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      document.body.appendChild(renderer.domElement);
+
+      const ambientLight = new THREE.AmbientLight(0xbcc8ff, 0.48);
+      scene.add(ambientLight);
+      const sunLight = new THREE.DirectionalLight(0xfff1d6, 1.35);
+      sunLight.position.set(22, 36, 18);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.width = 1024;
+      sunLight.shadow.mapSize.height = 1024;
+      scene.add(sunLight);
+
+      // --- Función de altura del terreno (colinas + valle del río + estanques) ---
+      function riverCenterX(z) { return Math.sin(z * 0.11) * 5.2; }
+      function terrainHeight(x, z) {
+        const dist = Math.hypot(x, z);
+        const hills =
+          Math.sin(x * 0.11) * Math.cos(z * 0.1) * 1.45 +
+          Math.sin(x * 0.22 + z * 0.18) * 0.45 +
+          Math.pow(Math.max(0, (dist - 18) / 24), 1.6) * 2.8;
+
+        // Cauce del río
+        const rx = riverCenterX(z);
+        const dRiver = Math.abs(x - rx);
+        let carve = 0;
+        if (dRiver < 3.6) {
+          carve = Math.max(carve, (1 - dRiver / 3.6) * 2.25);
+        }
+        // Estanque norte
+        const dP1 = Math.hypot(x - riverCenterX(-18), z + 18);
+        if (dP1 < 7.5) carve = Math.max(carve, (1 - dP1 / 7.5) * 2.6);
+        // Estanque sur
+        const dP2 = Math.hypot(x - riverCenterX(18), z - 18);
+        if (dP2 < 7.2) carve = Math.max(carve, (1 - dP2 / 7.2) * 2.6);
+
+        return hills - carve;
+      }
+
+      // Terreno sólido circular de alta resolución
+      const terrainGeo = new THREE.CircleGeometry(DOME_RADIUS + 1.5, 96, 0, Math.PI * 2);
+      terrainGeo.rotateX(-Math.PI / 2);
+      const tPos = terrainGeo.attributes.position;
+      for (let i = 0; i < tPos.count; i++) {
+        const vx = tPos.getX(i), vz = tPos.getZ(i);
+        tPos.setY(i, terrainHeight(vx, vz));
+      }
+      terrainGeo.computeVertexNormals();
+      const terrainMat = new THREE.MeshStandardMaterial({ color: 0x4b8f56, roughness: 0.92, metalness: 0.02 });
+      const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
+      terrainMesh.receiveShadow = true;
+      scene.add(terrainMesh);
+
+      // Agua del río y estanques
+      const waterGeo = new THREE.CircleGeometry(DOME_RADIUS, 64);
+      waterGeo.rotateX(-Math.PI / 2);
+      const waterMat = new THREE.MeshStandardMaterial({
+        color: 0x3fa7d6,
+        roughness: 0.14,
+        metalness: 0.55,
+        transparent: true,
+        opacity: 0.86
       });
+      const waterMesh = new THREE.Mesh(waterGeo, waterMat);
+      waterMesh.position.y = WATER_LEVEL;
+      scene.add(waterMesh);
 
-      // Piedras del sendero
-      const pathStones = Array.from({ length: 24 }, (_, i) => {
-        const t = (i / 23) * 2 - 1;
-        const z = t * 11.2;
-        const x = -Math.sin(z * 0.28) * 3.8;
-        return { x, z, r: 0.35 + (i % 3) * 0.12 };
+      // Cúpula estructural conectada exacto al perímetro del terreno
+      const domeGeo = new THREE.SphereGeometry(DOME_RADIUS + 0.4, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2);
+      const domeWire = new THREE.WireframeGeometry(domeGeo);
+      const domeMat = new THREE.LineBasicMaterial({ color: 0xffd6e7, transparent: true, opacity: 0.24 });
+      const domeLines = new THREE.LineSegments(domeWire, domeMat);
+      domeLines.position.y = 0.0;
+      scene.add(domeLines);
+
+      // Camino de piedras 3D que cruza el parque hasta el puente
+      const stoneMat = new THREE.MeshStandardMaterial({ color: 0xc2b5a3, roughness: 0.88 });
+      const stoneGeo = new THREE.CylinderGeometry(0.68, 0.78, 0.16, 7);
+      for (let i = -14; i <= 14; i++) {
+        const x = i * 1.45;
+        if (Math.abs(x) < 3.6) continue; // espacio del puente
+        const z = Math.sin(x * 0.18) * 1.8;
+        const y = Math.max(terrainHeight(x, z), WATER_LEVEL + 0.05);
+        const stone = new THREE.Mesh(stoneGeo, stoneMat);
+        stone.position.set(x, y + 0.03, z);
+        stone.scale.set(1.0 + (Math.abs(i) % 3) * 0.15, 1, 0.75 + (Math.abs(i) % 2) * 0.2);
+        stone.rotation.y = i * 0.7;
+        stone.receiveShadow = true;
+        scene.add(stone);
+      }
+
+      // Puente arqueado de madera real sobre el río
+      const bridgeGroup = new THREE.Group();
+      const woodMat = new THREE.MeshStandardMaterial({ color: 0x7c4d2b, roughness: 0.85 });
+      const postMat = new THREE.MeshStandardMaterial({ color: 0x5c371d, roughness: 0.9 });
+      for (let i = -7; i <= 7; i++) {
+        const t = i / 7;
+        const bx = t * 4.4;
+        const by = 0.65 + (1 - t * t) * 0.95;
+        const plank = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.12, 2.7), woodMat);
+        plank.position.set(bx, by, 0);
+        plank.rotation.z = -t * 0.28;
+        plank.castShadow = true;
+        plank.receiveShadow = true;
+        bridgeGroup.add(plank);
+
+        if (i % 3 === 0) {
+          for (const side of [-1.25, 1.25]) {
+            const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.15, 0.14), postMat);
+            post.position.set(bx, by + 0.55, side);
+            post.castShadow = true;
+            bridgeGroup.add(post);
+          }
+        }
+      }
+      bridgeGroup.position.set(riverCenterX(0), WATER_LEVEL + 0.05, 0);
+      scene.add(bridgeGroup);
+
+      // Árboles 3D con tronco, ramas y copas orgánicas
+      const canopyMeshes = [];
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x573a27, roughness: 0.95 });
+      for (let i = 0; i < 36; i++) {
+        const ang = (i / 36) * Math.PI * 2 + (i % 3) * 0.12;
+        const r = 10 + (i % 4) * 6.5;
+        const x = Math.cos(ang) * r;
+        const z = Math.sin(ang) * r;
+        const y = terrainHeight(x, z);
+        if (y < WATER_LEVEL + 0.3 || Math.hypot(x - riverCenterX(0), z) < 5.5) continue;
+
+        const tree = new THREE.Group();
+        tree.position.set(x, y - 0.15, z);
+        const h = 3.2 + (i % 4) * 0.85;
+
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.34, h, 8), trunkMat);
+        trunk.position.y = h * 0.5;
+        trunk.castShadow = true;
+        tree.add(trunk);
+
+        const cMat = new THREE.MeshStandardMaterial({
+          color: SEASONS[0].canopy[i % 4],
+          roughness: 0.82
+        });
+        cMat.userData.ci = i % 4;
+        canopyMeshes.push(cMat);
+
+        const puffData = [
+          [0, h + 0.35, 0, 1.45],
+          [-0.95, h - 0.1, 0.55, 1.05],
+          [0.92, h - 0.05, -0.5, 1.08],
+          [0.15, h + 1.15, 0.1, 0.98],
+          [-0.35, h - 0.2, -0.85, 0.95]
+        ];
+        puffData.forEach(([px, py, pz, pr]) => {
+          const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(pr, 1), cMat);
+          puff.position.set(px, py, pz);
+          puff.castShadow = true;
+          tree.add(puff);
+        });
+
+        scene.add(tree);
+      }
+
+      // Estrellas de fondo en la esfera celeste
+      const starGeo = new THREE.BufferGeometry();
+      const sCount = 900;
+      const sArr = new Float32Array(sCount * 3);
+      for (let i = 0; i < sCount; i++) {
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos(Math.random() * 0.92);
+        const rr = 95;
+        sArr[i * 3] = rr * Math.sin(phi) * Math.cos(theta);
+        sArr[i * 3 + 1] = rr * Math.cos(phi);
+        sArr[i * 3 + 2] = rr * Math.sin(phi) * Math.sin(theta);
+      }
+      starGeo.setAttribute("position", new THREE.BufferAttribute(sArr, 3));
+      const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.95, transparent: true, opacity: 0.95 });
+      const bgStars = new THREE.Points(starGeo, starMat);
+      scene.add(bgStars);
+
+      // Estrellas especiales 3D interactivas
+      const specialStarMeshes = SPECIAL_STARS.map(s => {
+        const r = 68;
+        const g = new THREE.Group();
+        g.position.set(
+          Math.cos(s.pitch) * Math.sin(s.yaw) * r,
+          Math.sin(s.pitch) * r,
+          Math.cos(s.pitch) * Math.cos(s.yaw) * r
+        );
+        const core = new THREE.Mesh(
+          new THREE.OctahedronGeometry(1.15, 0),
+          new THREE.MeshBasicMaterial({ color: s.color })
+        );
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(2.1, 0.12, 8, 28),
+          new THREE.MeshBasicMaterial({ color: s.color, transparent: true, opacity: 0.72 })
+        );
+        g.add(core, ring);
+        scene.add(g);
+        return g;
       });
 
       // Hojas ambientales 3D (solo en Otoño)
-      const autumnLeaves = Array.from({ length: 42 }, (_, i) => ({
-        x: (Math.random() - 0.5) * 20,
-        y: 1.2 + Math.random() * 8.5,
-        z: (Math.random() - 0.5) * 20,
-        vy: 0.011 + Math.random() * 0.014,
-        phase: Math.random() * Math.PI * 2,
-        c: i % 4
-      }));
+      const leafGeo = new THREE.BufferGeometry();
+      const leafCount = 90;
+      const leafArr = new Float32Array(leafCount * 3);
+      for (let i = 0; i < leafCount; i++) {
+        leafArr[i * 3] = (Math.random() - 0.5) * 56;
+        leafArr[i * 3 + 1] = 1 + Math.random() * 14;
+        leafArr[i * 3 + 2] = (Math.random() - 0.5) * 56;
+      }
+      leafGeo.setAttribute("position", new THREE.BufferAttribute(leafArr, 3));
+      const leafMat = new THREE.PointsMaterial({ color: 0xf59e0b, size: 0.48, transparent: true, opacity: 0.9 });
+      const autumnLeaves = new THREE.Points(leafGeo, leafMat);
+      autumnLeaves.visible = false;
+      scene.add(autumnLeaves);
 
-      let W = 0, H = 0, dpr = 1;
-      let started = false, worldTime = 60, animT = 0;
-      let px = 0, pz = 0;
-      let yaw = 0, pitch = 0.24, targetYaw = 0, targetPitch = 0.24;
-      let zoom = 1, targetZoom = 1;
-      let inspecting = false, selectedStar = 0;
-      let followMeteor = false;
+      // Estrella fugaz 3D (solo de noche, con estela real y seguimiento)
+      const meteorGroup = new THREE.Group();
+      const meteorHead = new THREE.Mesh(
+        new THREE.SphereGeometry(0.95, 16, 16),
+        new THREE.MeshBasicMaterial({ color: 0xffffff })
+      );
+      const meteorTail = new THREE.Mesh(
+        new THREE.ConeGeometry(0.75, 12, 12),
+        new THREE.MeshBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.78 })
+      );
+      meteorTail.rotation.z = Math.PI / 2;
+      meteorTail.position.x = -6;
+      meteorGroup.add(meteorHead, meteorTail);
+      meteorGroup.visible = false;
+      scene.add(meteorGroup);
+
+      // Estado del jugador y ciclo
+      let started = false, worldTime = 60;
+      let px = 0, pz = 10;
+      let yaw = 0, pitch = 0.22, targetYaw = 0, targetPitch = 0.22;
+      let fov = 65, targetFov = 65;
+      let inspecting = false, selectedStar = 0, followMeteor = false;
 
       let joyActive = false, joyId = null, joyX = 0, joyY = 0;
       const keys = {};
-      let dragging = false, lastX = 0, lastY = 0, moved = false;
+      let dragging = false, lastX = 0, lastY = 0;
 
-      // Eventos de estrella fugaz: solo de noche, muy raros y sin reloj fijo
-      let meteorCooldown = 38 + Math.random() * 32;
+      // Eventos de estrella fugaz
+      let meteorCooldown = 36 + Math.random() * 28;
       let meteorState = "idle"; // idle | warning | active
       let meteorTimer = 0;
-      let meteorObj = null;
       let meteorMsgIdx = 0;
-      const meteorSparks = [];
+      let mYaw = 0, mPitch = 0.72;
 
-      let audioCtx = null, soundOn = true;
+      function applySeasonTheme(s) {
+        const r = document.documentElement.style;
+        r.setProperty("--accent", s.accent); r.setProperty("--accent-2", s.accent2);
+        r.setProperty("--panel", s.panel); r.setProperty("--border", s.border);
+        terrainMat.color.setHex(s.grass);
+        waterMat.color.setHex(s.water);
+        domeMat.color.setHex(s.rib);
+        canopyMeshes.forEach(m => m.color.setHex(s.canopy[m.userData.ci]));
+        autumnLeaves.visible = s.hasParticles;
+      }
+
       function chime(freq = 523.25, dur = 0.65) {
         if (!soundOn) return;
         try {
@@ -441,13 +617,7 @@
           o.start(); o.stop(audioCtx.currentTime + dur + 0.04);
         } catch (_) {}
       }
-
-      function resize() {
-        dpr = Math.min(window.devicePixelRatio || 1, 2);
-        W = window.innerWidth; H = window.innerHeight;
-        canvas.width = Math.floor(W * dpr); canvas.height = Math.floor(H * dpr);
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      }
+      let audioCtx = null, soundOn = true;
 
       function wrapAngle(a) {
         while (a > Math.PI) a -= Math.PI * 2;
@@ -455,49 +625,12 @@
         return a;
       }
 
-      function hexToRgb(h) {
-        const v = h.replace("#", "");
-        return [parseInt(v.slice(0,2),16), parseInt(v.slice(2,4),16), parseInt(v.slice(4,6),16)];
-      }
-      function lerpColor(a, b, t) {
-        const c1 = hexToRgb(a), c2 = hexToRgb(b);
-        return `rgb(${Math.round(c1[0]+(c2[0]-c1[0])*t)},${Math.round(c1[1]+(c2[1]-c1[1])*t)},${Math.round(c1[2]+(c2[2]-c1[2])*t)})`;
-      }
-
-      function applySeasonTheme(s) {
-        const r = document.documentElement.style;
-        r.setProperty("--accent", s.accent); r.setProperty("--accent-2", s.accent2);
-        r.setProperty("--panel", s.panel); r.setProperty("--border", s.border);
-      }
-
-      function projectWorld(wx, wy, wz) {
-        const dx = wx - px, dy = wy - 1.65, dz = wz - pz;
-        const cy = Math.cos(yaw), sy = Math.sin(yaw);
-        const cp = Math.cos(pitch), sp = Math.sin(pitch);
-        const x1 = dx * cy - dz * sy;
-        const z1 = dx * sy + dz * cy;
-        const y2 = dy * cp - z1 * sp;
-        const z2 = dy * sp + z1 * cp;
-        if (z2 <= 0.2) return null;
-        const fov = Math.min(W, H) * 0.72 * zoom;
-        return { x: W * 0.5 + (x1 / z2) * fov, y: H * 0.5 - (y2 / z2) * fov, z: z2 };
-      }
-
-      function projectSky(sYaw, sPitch) {
-        const r = DOME_RADIUS * 2.2;
-        return projectWorld(
-          px + Math.cos(sPitch) * Math.sin(sYaw) * r,
-          1.65 + Math.sin(sPitch) * r,
-          pz + Math.cos(sPitch) * Math.cos(sYaw) * r
-        );
-      }
-
       function openStar(idx) {
         followMeteor = false;
         selectedStar = (idx + SPECIAL_STARS.length) % SPECIAL_STARS.length;
         const s = SPECIAL_STARS[selectedStar];
         inspecting = true;
-        targetYaw = s.yaw; targetPitch = s.pitch; targetZoom = 2.05;
+        targetYaw = s.yaw; targetPitch = s.pitch; targetFov = 32;
         starTag.textContent = `${selectedStar + 1} / ${SPECIAL_STARS.length}`;
         starTitle.textContent = s.title; starMsg.textContent = s.msg;
         starCard.classList.add("show"); starBar.classList.remove("show");
@@ -506,7 +639,7 @@
 
       function closeStar() {
         inspecting = false;
-        if (!followMeteor) targetZoom = 1.0;
+        if (!followMeteor) targetFov = 65;
         starCard.classList.remove("show");
         if (started) starBar.classList.add("show");
       }
@@ -522,257 +655,16 @@
       function startMeteorFlight() {
         meteorAlert.classList.remove("show");
         meteorState = "active";
-        meteorTimer = 5.4;
+        meteorTimer = 6.0;
+        mYaw = wrapAngle(yaw - 0.72);
+        mPitch = 0.74;
+        meteorGroup.visible = true;
         const msg = METEOR_EVENTS[meteorMsgIdx % METEOR_EVENTS.length];
         meteorMsgIdx++;
         meteorBanner.textContent = `✦ ${msg}`;
         meteorBanner.classList.add("show");
-        meteorObj = {
-          yaw: wrapAngle(yaw - 0.65),
-          pitch: 0.76,
-          vyaw: 0.22,
-          vpitch: -0.075
-        };
         followMeteorBtn.style.display = "inline-flex";
         chime(880, 1.1);
-      }
-
-      // Suelo sólido del parque conectado exactamente al borde de la cúpula
-      function drawParkGround(season, dayFactor) {
-        const grass = lerpColor(season.grassNight, season.grassDay, dayFactor);
-        const path = lerpColor(season.pathNight, season.pathDay, dayFactor);
-        const water = lerpColor(season.waterNight, season.waterDay, dayFactor);
-
-        // Disco sólido del parque hasta DOME_RADIUS
-        const segs = 48;
-        const ringPts = [];
-        for (let i = 0; i <= segs; i++) {
-          const a = (i / segs) * Math.PI * 2;
-          ringPts.push(projectWorld(Math.cos(a) * DOME_RADIUS, 0, Math.sin(a) * DOME_RADIUS));
-        }
-
-        // Relleno base del suelo si el horizonte está en pantalla
-        const center = projectWorld(0, 0, 0);
-        ctx.save();
-        ctx.beginPath();
-        let hasPts = false;
-        for (const p of ringPts) {
-          if (!p) continue;
-          if (!hasPts) { ctx.moveTo(p.x, p.y); hasPts = true; } else ctx.lineTo(p.x, p.y);
-        }
-        if (hasPts) {
-          if (center) ctx.lineTo(center.x, center.y);
-          ctx.closePath();
-          ctx.fillStyle = grass;
-          ctx.fill();
-        }
-
-        // Río curvo que conecta dos estanques
-        const riverSegs = 22;
-        const leftEdge = [], rightEdge = [];
-        for (let i = 0; i <= riverSegs; i++) {
-          const z = -12.5 + (i / riverSegs) * 25;
-          const cx = Math.sin(z * 0.28) * 2.4;
-          const halfW = 1.05 + Math.sin(i * 0.6) * 0.22;
-          const pl = projectWorld(cx - halfW, 0.01, z);
-          const pr = projectWorld(cx + halfW, 0.01, z);
-          if (pl && pr) { leftEdge.push(pl); rightEdge.push(pr); }
-        }
-        if (leftEdge.length > 2) {
-          ctx.beginPath();
-          leftEdge.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
-          for (let i = rightEdge.length - 1; i >= 0; i--) ctx.lineTo(rightEdge[i].x, rightEdge[i].y);
-          ctx.closePath();
-          ctx.fillStyle = water;
-          ctx.fill();
-        }
-
-        // Dos estanques conectados al río
-        const ponds = [{ x: -4.8, z: -3.2, r: 2.3 }, { x: 5.2, z: 3.6, r: 2.1 }];
-        for (const pond of ponds) {
-          ctx.beginPath();
-          for (let i = 0; i <= 24; i++) {
-            const a = (i / 24) * Math.PI * 2;
-            const p = projectWorld(pond.x + Math.cos(a) * pond.r, 0.015, pond.z + Math.sin(a) * pond.r);
-            if (!p) continue;
-            i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y);
-          }
-          ctx.closePath();
-          ctx.fillStyle = water;
-          ctx.fill();
-        }
-
-        // Puente de madera sobre el río
-        const b1 = projectWorld(-1.6, 0.14, 0.2), b2 = projectWorld(1.6, 0.14, 0.2);
-        const b3 = projectWorld(1.6, 0.14, 1.5), b4 = projectWorld(-1.6, 0.14, 1.5);
-        if (b1 && b2 && b3 && b4) {
-          ctx.beginPath(); ctx.moveTo(b1.x,b1.y); ctx.lineTo(b2.x,b2.y); ctx.lineTo(b3.x,b3.y); ctx.lineTo(b4.x,b4.y); ctx.closePath();
-          ctx.fillStyle = "#7c4d2b"; ctx.fill();
-        }
-
-        // Piedras del sendero
-        for (const st of pathStones) {
-          const p = projectWorld(st.x, 0.03, st.z);
-          if (!p) continue;
-          const rad = Math.max(2, (st.r * 38) / Math.max(1.5, p.z));
-          ctx.fillStyle = path;
-          ctx.beginPath(); ctx.ellipse(p.x, p.y, rad * 1.25, rad * 0.72, 0, 0, Math.PI * 2); ctx.fill();
-        }
-
-        // Borde sólido de contención conectado a las costillas de la cúpula
-        ctx.strokeStyle = season.rib;
-        ctx.lineWidth = 2.4;
-        ctx.beginPath();
-        let open = false;
-        for (const p of ringPts) {
-          if (!p) { open = false; continue; }
-          if (!open) { ctx.moveTo(p.x, p.y); open = true; } else ctx.lineTo(p.x, p.y);
-        }
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      // Árboles con tronco, raíces y clusters de copa (sin círculos planos sueltos)
-      function drawTrees(season) {
-        const ordered = trees
-          .map(t => ({ t, d: Math.hypot(t.x - px, t.z - pz) }))
-          .sort((a, b) => b.d - a.d);
-
-        for (const { t } of ordered) {
-          const base = projectWorld(t.x, 0, t.z);
-          const top = projectWorld(t.x, t.h, t.z);
-          if (!base || !top) continue;
-          const k = Math.min(2.4, 11 / Math.max(2, base.z));
-
-          // Tronco
-          ctx.strokeStyle = "#4e3120";
-          ctx.lineWidth = Math.max(3, t.trunkW * 38 * k);
-          ctx.lineCap = "round";
-          ctx.beginPath(); ctx.moveTo(base.x, base.y); ctx.lineTo(top.x, top.y); ctx.stroke();
-
-          // Ramas cortas
-          const bL = projectWorld(t.x - 0.45, t.h * 0.78, t.z + 0.15);
-          const bR = projectWorld(t.x + 0.48, t.h * 0.82, t.z - 0.12);
-          ctx.lineWidth = Math.max(2, t.trunkW * 20 * k);
-          if (bL) { ctx.beginPath(); ctx.moveTo(top.x, top.y + 8 * k); ctx.lineTo(bL.x, bL.y); ctx.stroke(); }
-          if (bR) { ctx.beginPath(); ctx.moveTo(top.x, top.y + 8 * k); ctx.lineTo(bR.x, bR.y); ctx.stroke(); }
-
-          // Clusters de copa con sombreado
-          const clusters = t.clusters
-            .map(cl => ({ cl, p: projectWorld(t.x + cl.dx, t.h + cl.dy, t.z + cl.dz) }))
-            .filter(item => item.p)
-            .sort((a, b) => b.p.z - a.p.z);
-
-          for (const { cl, p } of clusters) {
-            const rad = Math.max(5, cl.r * 24 * k);
-            const col = season.canopy[cl.c % season.canopy.length];
-            const g = ctx.createRadialGradient(p.x - rad * 0.3, p.y - rad * 0.35, rad * 0.1, p.x, p.y, rad);
-            g.addColorStop(0, "#ffffff44");
-            g.addColorStop(0.28, col);
-            g.addColorStop(1, "#090b1088");
-            ctx.fillStyle = g;
-            ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0, Math.PI * 2); ctx.fill();
-          }
-        }
-      }
-
-      function drawDomeRibs(season) {
-        ctx.save();
-        ctx.strokeStyle = season.rib;
-        ctx.lineWidth = 1.4;
-        for (let i = 0; i < 12; i++) {
-          const rYaw = (i / 12) * Math.PI * 2 - Math.PI;
-          let open = false;
-          ctx.beginPath();
-          for (let p = 0; p <= 16; p++) {
-            const pt = projectSky(rYaw, (p / 16) * (Math.PI * 0.5));
-            if (!pt) { open = false; continue; }
-            if (!open) { ctx.moveTo(pt.x, pt.y); open = true; } else ctx.lineTo(pt.x, pt.y);
-          }
-          ctx.stroke();
-        }
-        for (const lat of [0.0, 0.34, 0.72, 1.08]) {
-          let open = false;
-          ctx.beginPath();
-          for (let s = 0; s <= 40; s++) {
-            const pt = projectSky((s / 40) * Math.PI * 2 - Math.PI, lat);
-            if (!pt) { open = false; continue; }
-            if (!open) { ctx.moveTo(pt.x, pt.y); open = true; } else ctx.lineTo(pt.x, pt.y);
-          }
-          ctx.stroke();
-        }
-        ctx.restore();
-      }
-
-      function drawUniqueStar(s, cx, cy, scale) {
-        ctx.save(); ctx.translate(cx, cy);
-        const aura = ctx.createRadialGradient(0, 0, 3, 0, 0, 72 * scale);
-        aura.addColorStop(0, s.color); aura.addColorStop(0.35, s.accent + "88"); aura.addColorStop(1, "rgba(0,0,0,0)");
-        ctx.fillStyle = aura; ctx.beginPath(); ctx.arc(0, 0, 72 * scale, 0, Math.PI * 2); ctx.fill();
-
-        for (let r = 0; r < s.rings; r++) {
-          ctx.save(); ctx.rotate(animT * 0.015 * (r % 2 === 0 ? 1 : -1) + r);
-          ctx.strokeStyle = r === 0 ? s.accent : s.color; ctx.lineWidth = 1.8;
-          ctx.beginPath(); ctx.ellipse(0, 0, (26 + r * 13) * scale, (10 + r * 5) * scale, 0, 0, Math.PI * 2); ctx.stroke();
-          ctx.restore();
-        }
-        ctx.strokeStyle = s.color; ctx.lineCap = "round";
-        for (let i = 0; i < s.rays; i++) {
-          const ang = (i / s.rays) * Math.PI * 2 + animT * 0.008;
-          const len = (i % 2 === 0 ? 42 : 24) * scale;
-          ctx.lineWidth = i % 2 === 0 ? 2.2 : 1.2;
-          ctx.beginPath(); ctx.moveTo(Math.cos(ang)*5*scale, Math.sin(ang)*5*scale); ctx.lineTo(Math.cos(ang)*len, Math.sin(ang)*len); ctx.stroke();
-        }
-        ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(0, 0, 8 * scale, 0, Math.PI * 2); ctx.fill();
-        ctx.restore();
-      }
-
-      // Estrella fugaz con estela multicapa, chispas y seguimiento opcional
-      function drawShootingStar(isDay) {
-        if (meteorState !== "active" || !meteorObj || isDay) return;
-        const dt = 1 / 60;
-        meteorObj.yaw = wrapAngle(meteorObj.yaw + meteorObj.vyaw * dt);
-        meteorObj.pitch += meteorObj.vpitch * dt;
-
-        if (followMeteor) {
-          targetYaw = meteorObj.yaw;
-          targetPitch = meteorObj.pitch;
-          targetZoom = 1.9;
-        }
-
-        const head = projectSky(meteorObj.yaw, meteorObj.pitch);
-        if (head && Math.random() < 0.7) {
-          meteorSparks.push({ x: head.x, y: head.y, vx: (Math.random() - 0.5) * 2.2, vy: (Math.random() - 0.5) * 2.2, life: 1 });
-        }
-
-        // Chispas
-        for (let i = meteorSparks.length - 1; i >= 0; i--) {
-          const sp = meteorSparks[i];
-          sp.x += sp.vx; sp.y += sp.vy; sp.life -= 0.04;
-          if (sp.life <= 0) { meteorSparks.splice(i, 1); continue; }
-          ctx.fillStyle = `rgba(254, 240, 138, ${sp.life.toFixed(2)})`;
-          ctx.beginPath(); ctx.arc(sp.x, sp.y, 2.2, 0, Math.PI * 2); ctx.fill();
-        }
-
-        const tail = projectSky(wrapAngle(meteorObj.yaw - 0.34), meteorObj.pitch + 0.11);
-        if (head && tail) {
-          ctx.save();
-          ctx.lineCap = "round";
-          const outer = ctx.createLinearGradient(tail.x, tail.y, head.x, head.y);
-          outer.addColorStop(0, "rgba(192,132,252,0)");
-          outer.addColorStop(0.55, "rgba(251,113,133,0.65)");
-          outer.addColorStop(1, "rgba(254,240,138,0.95)");
-          ctx.strokeStyle = outer; ctx.lineWidth = 9;
-          ctx.beginPath(); ctx.moveTo(tail.x, tail.y); ctx.lineTo(head.x, head.y); ctx.stroke();
-
-          ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2.6;
-          ctx.beginPath(); ctx.moveTo(tail.x, tail.y); ctx.lineTo(head.x, head.y); ctx.stroke();
-
-          const g = ctx.createRadialGradient(head.x, head.y, 1, head.x, head.y, 34);
-          g.addColorStop(0, "#ffffff"); g.addColorStop(0.35, "#fde68a"); g.addColorStop(1, "rgba(0,0,0,0)");
-          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(head.x, head.y, 34, 0, Math.PI * 2); ctx.fill();
-          ctx.restore();
-        }
       }
 
       function formatMMSS(sec) {
@@ -780,24 +672,23 @@
         return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
       }
 
-      function loop() {
+      function animate() {
+        requestAnimationFrame(animate);
         const dt = 1 / 60;
-        animT++;
-
-        const seasonIdx = Math.floor(worldTime / SEASON_DURATION) % SEASONS.length;
-        const season = SEASONS[seasonIdx];
-        applySeasonTheme(season);
 
         const cyclePos = worldTime % CYCLE_DURATION;
         const isDay = cyclePos < DAY_DURATION;
-        let dayFactor = 0;
-        if (cyclePos < 10) dayFactor = cyclePos / 10;
-        else if (cyclePos < DAY_DURATION - 10) dayFactor = 1;
-        else if (cyclePos < DAY_DURATION) dayFactor = (DAY_DURATION - cyclePos) / 10;
 
+        // Extender la noche si una estrella fugaz está en aviso o activa cerca del amanecer
+        const meteorBusy = meteorState === "warning" || meteorState === "active";
         if (started) {
-          worldTime += dt;
+          if (!isDay && meteorBusy && cyclePos > CYCLE_DURATION - 4.5) {
+            // Congela el reloj de ciclo en noche hasta que termine la estrella fugaz
+          } else {
+            worldTime += dt;
+          }
 
+          // Movimiento con joystick / teclado + barrera en el perímetro de la cúpula
           let mx = joyX + ((keys["KeyD"] || keys["ArrowRight"]) ? 1 : 0) - ((keys["KeyA"] || keys["ArrowLeft"]) ? 1 : 0);
           let mz = joyY + ((keys["KeyW"] || keys["ArrowUp"]) ? 1 : 0) - ((keys["KeyS"] || keys["ArrowDown"]) ? 1 : 0);
           const mag = Math.hypot(mx, mz);
@@ -805,115 +696,111 @@
             const nx = mx / Math.max(1, mag), nz = mz / Math.max(1, mag);
             const fwdX = Math.sin(yaw), fwdZ = Math.cos(yaw);
             const rightX = Math.cos(yaw), rightZ = -Math.sin(yaw);
-            px += (fwdX * nz + rightX * nx) * 0.09;
-            pz += (fwdZ * nz + rightZ * nx) * 0.09;
+            px += (fwdX * nz + rightX * nx) * 0.14;
+            pz += (fwdZ * nz + rightZ * nx) * 0.14;
             const rDist = Math.hypot(px, pz);
-            const maxR = DOME_RADIUS - 1.2;
-            if (rDist > maxR) { px = (px / rDist) * maxR; pz = (pz / rDist) * maxR; }
+            if (rDist > DOME_RADIUS - 2.2) {
+              px = (px / rDist) * (DOME_RADIUS - 2.2);
+              pz = (pz / rDist) * (DOME_RADIUS - 2.2);
+            }
           }
 
-          // Estrellas fugaces: SOLO de noche y con probabilidad baja + intervalo aleatorio
-          if (isDay && meteorState !== "idle") {
-            meteorState = "idle"; meteorObj = null;
-            meteorAlert.classList.remove("show"); meteorBanner.classList.remove("show");
-            followMeteorBtn.style.display = "none"; followMeteor = false;
-          } else if (!isDay) {
+          // Eventos de estrella fugaz (solo de noche)
+          if (!isDay) {
             if (meteorState === "idle") {
               meteorCooldown -= dt;
-              if (meteorCooldown <= 0 && Math.random() < 0.0022) {
-                triggerMeteorEvent();
-              }
+              if (meteorCooldown <= 0 && Math.random() < 0.0025) triggerMeteorEvent();
             } else if (meteorState === "warning") {
               meteorTimer -= dt;
               if (meteorTimer <= 0) startMeteorFlight();
             } else if (meteorState === "active") {
               meteorTimer -= dt;
+              mYaw = wrapAngle(mYaw + 0.22 * dt);
+              mPitch -= 0.065 * dt;
+              const mr = 72;
+              meteorGroup.position.set(
+                Math.cos(mPitch) * Math.sin(mYaw) * mr,
+                Math.sin(mPitch) * mr,
+                Math.cos(mPitch) * Math.cos(mYaw) * mr
+              );
+              meteorGroup.lookAt(camera.position);
+              if (followMeteor) {
+                targetYaw = mYaw;
+                targetPitch = mPitch;
+                targetFov = 36;
+              }
               if (meteorTimer <= 0) {
-                meteorState = "idle"; meteorObj = null;
+                meteorState = "idle";
+                meteorGroup.visible = false;
                 meteorBanner.classList.remove("show");
                 followMeteorBtn.style.display = "none";
-                if (followMeteor) { followMeteor = false; targetZoom = 1.0; }
-                meteorCooldown = 42 + Math.random() * 48;
+                if (followMeteor) { followMeteor = false; targetFov = 65; }
+                meteorCooldown = 40 + Math.random() * 42;
               }
             }
           }
         }
 
-        seasonBadge.textContent = season.name;
-        phaseBadge.textContent = isDay ? "Día" : "Noche";
-        timerBadge.textContent = formatMMSS(isDay ? DAY_DURATION - cyclePos : CYCLE_DURATION - cyclePos);
+        const seasonIdx = Math.floor(worldTime / SEASON_DURATION) % SEASONS.length;
+        const season = SEASONS[seasonIdx];
+        applySeasonTheme(season);
 
+        const cPos = worldTime % CYCLE_DURATION;
+        const dayNow = cPos < DAY_DURATION;
+        let dayFactor = 0;
+        if (cPos < 10) dayFactor = cPos / 10;
+        else if (cPos < DAY_DURATION - 10) dayFactor = 1;
+        else if (cPos < DAY_DURATION) dayFactor = (DAY_DURATION - cPos) / 10;
+
+        const skyColor = new THREE.Color(season.skyNight).lerp(new THREE.Color(season.skyDay), dayFactor);
+        scene.background.copy(skyColor);
+        scene.fog.color.copy(skyColor);
+        sunLight.intensity = 0.28 + dayFactor * 1.35;
+        ambientLight.intensity = 0.35 + dayFactor * 0.45;
+        starMat.opacity = Math.max(0.08, 1 - dayFactor * 0.92);
+
+        seasonBadge.textContent = season.name;
+        phaseBadge.textContent = dayNow ? "Día" : "Noche";
+        timerBadge.textContent = formatMMSS(dayNow ? DAY_DURATION - cPos : CYCLE_DURATION - cPos);
+
+        // Movimiento suave de cámara y ajuste a la altura de la colina
         yaw += wrapAngle(targetYaw - yaw) * 0.1;
         pitch += (targetPitch - pitch) * 0.1;
-        zoom += (targetZoom - zoom) * 0.09;
+        fov += (targetFov - fov) * 0.09;
+        camera.fov = fov;
+        camera.updateProjectionMatrix();
 
-        const sky = ctx.createLinearGradient(0, 0, 0, H);
-        sky.addColorStop(0, lerpColor(season.skyNightTop, season.skyDayTop, dayFactor));
-        sky.addColorStop(1, lerpColor(season.skyNightBot, season.skyDayBot, dayFactor));
-        ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+        const groundY = Math.max(terrainHeight(px, pz), WATER_LEVEL + 0.15);
+        camera.position.set(px, groundY + 1.85, pz);
+        camera.lookAt(
+          px + Math.cos(pitch) * Math.sin(yaw) * 10,
+          groundY + 1.85 + Math.sin(pitch) * 10,
+          pz + Math.cos(pitch) * Math.cos(yaw) * 10
+        );
 
-        const starVis = Math.max(0.16, 1 - dayFactor * 0.85);
-
-        ctx.save();
-        for (const s of bgStars) {
-          const pt = projectSky(s.yaw, s.pitch);
-          if (!pt) continue;
-          ctx.globalAlpha = starVis * (0.55 + 0.45 * Math.sin(animT * s.spd + s.tw));
-          ctx.fillStyle = s.col;
-          ctx.beginPath(); ctx.arc(pt.x, pt.y, s.size * (0.7 + zoom * 0.3), 0, Math.PI * 2); ctx.fill();
-        }
-        ctx.restore();
-
-        ctx.save();
-        ctx.strokeStyle = `rgba(253, 230, 138, ${(starVis * 0.45).toFixed(2)})`;
-        ctx.lineWidth = 1.2;
-        for (const chain of CONSTELLATIONS) {
-          ctx.beginPath(); let open = false;
-          for (const idx of chain) {
-            const pt = projectSky(SPECIAL_STARS[idx].yaw, SPECIAL_STARS[idx].pitch);
-            if (!pt) { open = false; continue; }
-            if (!open) { ctx.moveTo(pt.x, pt.y); open = true; } else ctx.lineTo(pt.x, pt.y);
-          }
-          ctx.stroke();
-        }
-        ctx.restore();
-
-        SPECIAL_STARS.forEach((s, idx) => {
-          const pt = projectSky(s.yaw, s.pitch);
-          if (!pt) return;
-          if (inspecting && idx === selectedStar) drawUniqueStar(s, pt.x, pt.y, 1.15);
-          else {
-            ctx.save(); ctx.globalAlpha = Math.max(0.45, starVis);
-            const g = ctx.createRadialGradient(pt.x, pt.y, 1, pt.x, pt.y, 17);
-            g.addColorStop(0, s.color); g.addColorStop(0.4, s.accent + "66"); g.addColorStop(1, "rgba(0,0,0,0)");
-            ctx.fillStyle = g; ctx.beginPath(); ctx.arc(pt.x, pt.y, 17, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(pt.x, pt.y, 3.4, 0, Math.PI * 2); ctx.fill();
-            ctx.restore();
-          }
+        // Animación suave de estrellas especiales y agua
+        specialStarMeshes.forEach((g, i) => {
+          g.rotation.y += 0.008;
+          g.rotation.x = Math.sin(worldTime + i) * 0.25;
         });
+        waterMesh.position.y = WATER_LEVEL + Math.sin(worldTime * 1.4) * 0.04;
 
-        drawShootingStar(isDay);
-        drawDomeRibs(season);
-        drawParkGround(season, dayFactor);
-        drawTrees(season);
-
-        if (season.hasParticles) {
-          ctx.save();
-          for (const lf of autumnLeaves) {
-            lf.y -= lf.vy;
-            lf.x += Math.sin(animT * 0.03 + lf.phase) * 0.015;
-            if (lf.y < 0.25) lf.y = 8.5;
-            const p = projectWorld(lf.x, lf.y, lf.z);
-            if (!p) continue;
-            ctx.fillStyle = season.canopy[lf.c];
-            ctx.beginPath(); ctx.ellipse(p.x, p.y, Math.max(2, 16 / p.z), Math.max(1.2, 9 / p.z), lf.phase, 0, Math.PI * 2); ctx.fill();
+        // Hojas cayendo en Otoño
+        if (autumnLeaves.visible) {
+          const lp = autumnLeaves.geometry.attributes.position;
+          for (let i = 0; i < lp.count; i++) {
+            let ly = lp.getY(i) - 0.045;
+            if (ly < 0.2) ly = 14;
+            lp.setY(i, ly);
+            lp.setX(i, lp.getX(i) + Math.sin(worldTime + i) * 0.015);
           }
-          ctx.restore();
+          lp.needsUpdate = true;
         }
 
-        requestAnimationFrame(loop);
+        renderer.render(scene, camera);
       }
 
+      // Controles táctiles / teclado / mouse
       joyWrap.addEventListener("touchstart", e => {
         const t = e.changedTouches[0];
         joyActive = true; joyId = t.identifier;
@@ -939,30 +826,19 @@
       window.addEventListener("keydown", e => { keys[e.code] = true; });
       window.addEventListener("keyup", e => { keys[e.code] = false; });
 
-      canvas.addEventListener("pointerdown", e => {
+      renderer.domElement.addEventListener("pointerdown", e => {
         if (!started || inspecting) return;
-        dragging = true; moved = false; lastX = e.clientX; lastY = e.clientY;
+        dragging = true; lastX = e.clientX; lastY = e.clientY;
         followMeteor = false;
       });
-      canvas.addEventListener("pointermove", e => {
+      window.addEventListener("pointermove", e => {
         if (!dragging || inspecting) return;
         const dx = e.clientX - lastX, dy = e.clientY - lastY;
-        if (Math.hypot(dx, dy) > 4) moved = true;
         lastX = e.clientX; lastY = e.clientY;
         targetYaw = wrapAngle(targetYaw - dx * 0.0055);
-        targetPitch = Math.max(-0.08, Math.min(1.22, targetPitch + dy * 0.0045));
+        targetPitch = Math.max(-0.35, Math.min(1.22, targetPitch + dy * 0.0045));
       });
-      window.addEventListener("pointerup", e => {
-        if (!dragging) return;
-        dragging = false;
-        if (moved || inspecting) return;
-        const rect = canvas.getBoundingClientRect();
-        const x = e.clientX - rect.left, y = e.clientY - rect.top;
-        for (let i = 0; i < SPECIAL_STARS.length; i++) {
-          const pt = projectSky(SPECIAL_STARS[i].yaw, SPECIAL_STARS[i].pitch);
-          if (pt && Math.hypot(x - pt.x, y - pt.y) < 28) { openStar(i); break; }
-        }
-      });
+      window.addEventListener("pointerup", () => { dragging = false; });
 
       enterBtn.addEventListener("click", () => {
         started = true;
@@ -973,9 +849,9 @@
       });
 
       followMeteorBtn.addEventListener("click", () => {
-        if (meteorState !== "active" || !meteorObj) return;
+        if (meteorState !== "active") return;
         followMeteor = !followMeteor;
-        targetZoom = followMeteor ? 1.9 : 1.0;
+        targetFov = followMeteor ? 36 : 65;
         followMeteorBtn.classList.toggle("primary", followMeteor);
       });
 
@@ -997,9 +873,13 @@
         if (soundOn) chime(659.25, 0.3);
       });
 
-      window.addEventListener("resize", resize);
-      resize();
-      loop();
+      window.addEventListener("resize", () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      animate();
     })();
   </script>
 </body>
