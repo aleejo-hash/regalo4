@@ -486,26 +486,43 @@
           for (const [cx, cy, cz, r, h, mat] of cones) { const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 9), mat); m.position.set(cx, cy, cz); g.add(m); }
         }
 
-        // Columpio tipo banca de parque: rama centrada y cuerdas bien ancladas
+        // Columpio: sin mover ubicación; solo alargamos la rama con hojas y anclamos cuerdas de rama a banca
         if (spec.hasSwing) {
           swingWing = new THREE.Group();
           swingWing.position.set(-0.28, 2.35, -0.35);
           swingWing.rotation.y = Math.PI * 0.55;
 
-          const branchLen = 2.02;
-          const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.17, branchLen, 8), trunkMat);
+          const pivotX = 2.02;
+          const branchLen = 3.25;
+          const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.18, branchLen, 8), trunkMat);
           branch.rotation.z = Math.PI * 0.5;
-          branch.position.set(branchLen * 0.5, 0.08, 0);
+          branch.position.set(branchLen * 0.5 - 0.18, 0.08, 0);
           swingWing.add(branch);
 
+          // Hojas encima de la rama extendida
+          const branchLeaves = [
+            [0.7, 0.34, 0.05, 0.62, canopyMatA],
+            [1.45, 0.38, -0.06, 0.72, canopyMatB],
+            [2.15, 0.32, 0.08, 0.65, canopyMatA],
+            [2.78, 0.26, -0.04, 0.52, canopyMatB]
+          ];
+          for (const [lx, ly, lz, lr, lmat] of branchLeaves) {
+            const leaf = new THREE.Mesh(new THREE.DodecahedronGeometry(lr, 0), lmat);
+            leaf.position.set(lx, ly, lz);
+            leaf.scale.set(1.25, 0.65, 1.05);
+            swingWing.add(leaf);
+          }
+
           swingPivot = new THREE.Group();
-          swingPivot.position.set(branchLen, 0.08, 0);
+          swingPivot.position.set(pivotX, 0.08, 0);
 
           const ropeLen = 1.62;
           for (const rx of [-0.72, 0.72]) {
             for (const rz of [-0.26, 0.26]) {
-              const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, ropeLen, 6), ropeMat);
-              rope.position.set(rx, -ropeLen * 0.5, rz);
+              const topPt = new THREE.Vector3(rx, 0, rz);
+              const botPt = new THREE.Vector3(rx, -ropeLen, rz);
+              const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, topPt.distanceTo(botPt), 6), ropeMat);
+              rope.position.copy(topPt).add(botPt).multiplyScalar(0.5);
               swingPivot.add(rope);
             }
           }
@@ -786,7 +803,6 @@
               if (canWalkTo(px, nextZ)) pz = nextZ;
             }
           } else {
-            // Sentido corregido: avanzar impulsa hacia adelante
             const pump = Math.max(-1, Math.min(1, forward));
             swingVel += (-pump * 1.45 - swingAngle * 4.2) * dt;
             swingVel *= 0.965;
@@ -811,7 +827,6 @@
           }
         }
 
-        // Regreso natural amortiguado al bajar, y fijo cuando ya está en reposo
         if (!seatedOnSwing && (Math.abs(swingAngle) > 0.002 || Math.abs(swingVel) > 0.002)) {
           swingReturnTime += dt;
           const damping = Math.min(0.992, 0.94 + swingReturnTime * 0.025);
