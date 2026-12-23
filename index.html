@@ -322,7 +322,7 @@
           const next = (a + 1) % radialSegs;
           indices.push(0, 1 + next, 1 + a);
         }
-        for (let r = 1; r <= ringSegs - 1; r++) {
+        for (let r = 1; r < ringSegs; r++) {
           const ringStart = 1 + (r - 1) * radialSegs;
           const nextStart = 1 + r * radialSegs;
           for (let a = 0; a < radialSegs; a++) {
@@ -486,20 +486,20 @@
           for (const [cx, cy, cz, r, h, mat] of cones) { const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 9), mat); m.position.set(cx, cy, cz); g.add(m); }
         }
 
-        // Columpio tipo banca de parque: ubicación anterior con rama extendida hasta el pivote
+        // Columpio tipo banca de parque: rama centrada y cuerdas bien ancladas
         if (spec.hasSwing) {
           swingWing = new THREE.Group();
-          swingWing.position.set(-0.2, 2.35, -0.35);
+          swingWing.position.set(-0.28, 2.35, -0.35);
           swingWing.rotation.y = Math.PI * 0.55;
 
-          const branchLen = 2.45;
+          const branchLen = 2.02;
           const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.17, branchLen, 8), trunkMat);
           branch.rotation.z = Math.PI * 0.5;
-          branch.position.set(branchLen * 0.5 - 0.1, 0.08, 0);
+          branch.position.set(branchLen * 0.5, 0.08, 0);
           swingWing.add(branch);
 
           swingPivot = new THREE.Group();
-          swingPivot.position.set(branchLen - 0.1, 0.08, 0);
+          swingPivot.position.set(branchLen, 0.08, 0);
 
           const ropeLen = 1.62;
           for (const rx of [-0.72, 0.72]) {
@@ -681,7 +681,7 @@
       let px = 11, pz = -8;
       let yaw = -Math.PI / 2, pitch = 0.02, targetYaw = -Math.PI / 2, targetPitch = 0.02;
       let fov = 65, targetFov = 65, inspecting = false, selectedStar = 0, followMeteor = false;
-      let seatedOnSwing = false, swingAngle = 0, swingVel = 0;
+      let seatedOnSwing = false, swingAngle = 0, swingVel = 0, swingReturnTime = 0;
       let joyActive = false, joyId = null, joyX = 0, joyY = 0;
       const keys = {};
       let dragging = false, moved = false, lastX = 0, lastY = 0;
@@ -731,7 +731,7 @@
       }
 
       function enterSwing() {
-        seatedOnSwing = true; swingSitBtn.style.display = "none"; swingLeaveBtn.style.display = "inline-flex";
+        seatedOnSwing = true; swingReturnTime = 0; swingSitBtn.style.display = "none"; swingLeaveBtn.style.display = "inline-flex";
         if (swingWing) {
           const forwardDir = new THREE.Vector3(0, 0, 1).applyQuaternion(swingWing.getWorldQuaternion(new THREE.Quaternion()));
           targetYaw = Math.atan2(forwardDir.x, forwardDir.z);
@@ -739,7 +739,7 @@
         chime(587.33, 0.5);
       }
       function leaveSwing() {
-        seatedOnSwing = false; swingSitBtn.style.display = "inline-flex"; swingLeaveBtn.style.display = "none";
+        seatedOnSwing = false; swingReturnTime = 0; swingSitBtn.style.display = "inline-flex"; swingLeaveBtn.style.display = "none";
         px = ISLAND_CENTER.x + 2.8; pz = ISLAND_CENTER.z - 1.2; chime(440, 0.35);
       }
 
@@ -786,9 +786,9 @@
               if (canWalkTo(px, nextZ)) pz = nextZ;
             }
           } else {
-            // Balanceo hacia adelante/atrás sobre el eje X local (coincide con la vista +Z de la banca)
+            // Sentido corregido: avanzar impulsa hacia adelante
             const pump = Math.max(-1, Math.min(1, forward));
-            swingVel += (pump * 1.45 - swingAngle * 4.2) * dt;
+            swingVel += (-pump * 1.45 - swingAngle * 4.2) * dt;
             swingVel *= 0.965;
             swingAngle = Math.max(-0.62, Math.min(0.62, swingAngle + swingVel * dt));
           }
@@ -811,11 +811,14 @@
           }
         }
 
-        // Fijo cuando nadie está sentado
-        if (!seatedOnSwing) {
-          swingVel *= 0.85;
+        // Regreso natural amortiguado al bajar, y fijo cuando ya está en reposo
+        if (!seatedOnSwing && (Math.abs(swingAngle) > 0.002 || Math.abs(swingVel) > 0.002)) {
+          swingReturnTime += dt;
+          const damping = Math.min(0.992, 0.94 + swingReturnTime * 0.025);
+          swingVel += (-swingAngle * 7.8) * dt;
+          swingVel *= damping;
           swingAngle += swingVel * dt;
-          if (Math.abs(swingAngle) < 0.003 && Math.abs(swingVel) < 0.003) { swingAngle = 0; swingVel = 0; }
+          if (Math.abs(swingAngle) < 0.0025 && Math.abs(swingVel) < 0.004) { swingAngle = 0; swingVel = 0; swingReturnTime = 0; }
         }
         if (swingPivot) {
           swingPivot.rotation.x = swingAngle;
