@@ -6,7 +6,716 @@
   <title>14.06</title>
   <style>
     :root {
+      --accent: #f472b6;<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>14.06</title>
+  <style>
+    :root {
       --accent: #f472b6;
+      --accent-2: #fbcfe8;
+      --panel: rgba(24, 14, 28, 0.8);
+      --border: rgba(249, 168, 212, 0.35);
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #070510; color: #fff5f7; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; touch-action: none; }
+    canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+    .hud-top { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 12px); left: 14px; right: 14px; display: flex; justify-content: space-between; align-items: center; gap: 8px; z-index: 5; pointer-events: none; }
+    .pill { pointer-events: auto; background: var(--panel); backdrop-filter: blur(12px); border: 1px solid var(--border); border-radius: 999px; padding: 6px 12px; font-size: 0.72rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; display: inline-flex; align-items: center; gap: 7px; }
+    button { font-family: inherit; font-size: 0.76rem; font-weight: 600; border: 1px solid var(--border); background: var(--panel); backdrop-filter: blur(12px); color: #fff1f5; border-radius: 999px; padding: 7px 13px; cursor: pointer; }
+    button:active { transform: scale(0.96); }
+    button.primary { background: linear-gradient(135deg, var(--accent), #9f1239); border-color: var(--accent-2); color: #fff; }
+
+    .meteor-alert { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 56px); left: 50%; transform: translateX(-50%); z-index: 8; display: none; background: var(--panel); border: 1px solid var(--accent-2); color: var(--accent-2); border-radius: 999px; padding: 7px 16px; font-size: 0.78rem; font-weight: 700; pointer-events: none; }
+    .meteor-alert.show { display: block; }
+    .meteor-banner { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 92px); transform: translateX(-50%); z-index: 8; display: none; max-width: 440px; width: calc(100% - 28px); background: var(--panel); border: 1px solid var(--accent-2); border-radius: 16px; padding: 11px 16px; text-align: center; font-size: 0.88rem; pointer-events: none; }
+    .meteor-banner.show { display: block; }
+
+    .joy-wrap { position: fixed; left: 18px; bottom: calc(env(safe-area-inset-bottom, 0px) + 18px); width: 108px; height: 108px; border-radius: 50%; background: var(--panel); border: 1px solid var(--border); z-index: 6; display: none; align-items: center; justify-content: center; }
+    .joy-wrap.show { display: flex; }
+    .joy-knob { width: 42px; height: 42px; border-radius: 50%; background: linear-gradient(135deg, var(--accent-2), var(--accent)); border: 2px solid rgba(255,255,255,0.7); pointer-events: none; }
+
+    .hud-bottom { position: fixed; right: 16px; bottom: calc(env(safe-area-inset-bottom, 0px) + 18px); display: flex; flex-direction: column; align-items: flex-end; gap: 8px; z-index: 6; pointer-events: none; }
+    .star-bar { pointer-events: auto; display: none; gap: 8px; align-items: center; background: var(--panel); border: 1px solid var(--border); border-radius: 999px; padding: 6px 10px; }
+    .star-bar.show { display: inline-flex; }
+    .star-card { pointer-events: auto; display: none; max-width: 390px; width: calc(100vw - 140px); background: var(--panel); backdrop-filter: blur(16px); border: 1px solid var(--accent-2); border-radius: 20px; padding: 14px 16px; text-align: center; }
+    .star-card.show { display: block; }
+    .star-card .tag { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--accent-2); margin-bottom: 4px; }
+    .star-card h2 { font-size: 1.04rem; margin-bottom: 5px; }
+    .star-card p { font-size: 0.85rem; line-height: 1.45; margin-bottom: 10px; }
+    .star-card .controls { display: flex; justify-content: center; gap: 6px; }
+
+    .intro { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(circle at 50% 42%, rgba(88, 28, 75, 0.58), rgba(6, 4, 14, 0.96) 72%); }
+    .intro.gone { display: none; }
+    .intro h1 { font-size: clamp(1.7rem, 5.5vw, 2.3rem); margin-bottom: 18px; }
+  </style>
+</head>
+<body>
+  <div class="hud-top">
+    <div class="pill">
+      <span id="seasonBadge">Primavera</span>
+      <span style="opacity:.45">·</span>
+      <span id="phaseBadge">Noche</span>
+      <span style="opacity:.45">·</span>
+      <span id="timerBadge">01:00</span>
+    </div>
+    <button id="soundBtn" type="button">🔊</button>
+  </div>
+
+  <div class="meteor-alert" id="meteorAlert">✦ algo va a cruzar la noche...</div>
+  <div class="meteor-banner" id="meteorBanner"></div>
+  <div class="joy-wrap" id="joyWrap"><div class="joy-knob" id="joyKnob"></div></div>
+
+  <div class="hud-bottom">
+    <div class="star-card" id="starCard">
+      <div class="tag" id="starTag">1 / 12</div>
+      <h2 id="starTitle"></h2>
+      <p id="starMsg"></p>
+      <div class="controls">
+        <button id="prevStarBtn" type="button">←</button>
+        <button id="closeStarBtn" class="primary" type="button">Cerrar</button>
+        <button id="nextStarBtn" type="button">→</button>
+      </div>
+    </div>
+    <div class="star-bar" id="starBar">
+      <button id="followMeteorBtn" type="button" style="display:none">☄ Centrar</button>
+      <button id="viewStarBtn" class="primary" type="button">✦ Ver estrella</button>
+    </div>
+  </div>
+
+  <section class="intro" id="intro">
+    <h1>14.06</h1>
+    <button class="primary" id="enterBtn" type="button">Entrar</button>
+  </section>
+
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+  <script>
+    (function () {
+      const seasonBadge = document.getElementById("seasonBadge");
+      const phaseBadge = document.getElementById("phaseBadge");
+      const timerBadge = document.getElementById("timerBadge");
+      const soundBtn = document.getElementById("soundBtn");
+      const intro = document.getElementById("intro");
+      const enterBtn = document.getElementById("enterBtn");
+      const joyWrap = document.getElementById("joyWrap");
+      const joyKnob = document.getElementById("joyKnob");
+      const starBar = document.getElementById("starBar");
+      const followMeteorBtn = document.getElementById("followMeteorBtn");
+      const viewStarBtn = document.getElementById("viewStarBtn");
+      const starCard = document.getElementById("starCard");
+      const starTag = document.getElementById("starTag");
+      const starTitle = document.getElementById("starTitle");
+      const starMsg = document.getElementById("starMsg");
+      const prevStarBtn = document.getElementById("prevStarBtn");
+      const nextStarBtn = document.getElementById("nextStarBtn");
+      const closeStarBtn = document.getElementById("closeStarBtn");
+      const meteorAlert = document.getElementById("meteorAlert");
+      const meteorBanner = document.getElementById("meteorBanner");
+
+      const SEASON_DURATION = 120, DAY_DURATION = 60, NIGHT_DURATION = 60, CYCLE_DURATION = 120;
+      const DOME_RADIUS = 48, WATER_LEVEL = -0.35;
+
+      const SEASONS = [
+        { name: "Primavera", accent: "#f472b6", accent2: "#fbcfe8", panel: "rgba(33,14,29,0.8)", border: "rgba(249,168,212,0.38)", grass: 0x4b8f56, water: 0x3fa7d6, rib: 0xffd6e7, canopy: [0xf472b6, 0xfb7185, 0x86efac, 0xfbcfe8], bush: [0x3a8a52, 0x74c69d, 0xf4978e], skyNight: 0x0b0718, skyDay: 0x6ea8d6, hasParticles: false },
+        { name: "Verano", accent: "#38bdf8", accent2: "#fde68a", panel: "rgba(10,26,38,0.8)", border: "rgba(125,211,252,0.38)", grass: 0x3a7d44, water: 0x2ec4b6, rib: 0xbae6fd, canopy: [0x15803d, 0x22c55e, 0x4ade80, 0x166534], bush: [0x2d6a4f, 0x40916c, 0x52b788], skyNight: 0x060c1d, skyDay: 0x3b8fd1, hasParticles: false },
+        { name: "Otoño", accent: "#fb923c", accent2: "#fde68a", panel: "rgba(36,17,11,0.82)", border: "rgba(253,186,116,0.38)", grass: 0x8a6035, water: 0x5c7a89, rib: 0xfed7aa, canopy: [0xea580c, 0xd97706, 0xb91c1c, 0xf59e0b], bush: [0xb45309, 0xd97706, 0x9a3412], skyNight: 0x140814, skyDay: 0xc28a6b, hasParticles: true },
+        { name: "Invierno", accent: "#93c5fd", accent2: "#e0f2fe", panel: "rgba(11,20,38,0.82)", border: "rgba(186,230,253,0.38)", grass: 0xd0e0eb, water: 0x74a8c9, rib: 0xe0f2fe, canopy: [0xcbd5e1, 0xe2e8f0, 0x94a3b8, 0xf1f5f9], bush: [0x94a3b8, 0xcbd5e1, 0xe2e8f0], skyNight: 0x050a18, skyDay: 0x8fb2d4, hasParticles: false }
+      ];
+
+      const SPECIAL_STARS = [
+        { title: "Día 1", msg: "Tu risa me arregla el día sin intentarlo.", yaw: 0.0, pitch: 0.52, color: 0xfde68a },
+        { title: "Día 2", msg: "Hablar contigo de noche es mi plan favorito.", yaw: 0.58, pitch: 0.64, color: 0xf9a8d4 },
+        { title: "Día 3", msg: "La distancia no le quita peso a lo nuestro.", yaw: 1.16, pitch: 0.44, color: 0x93c5fd },
+        { title: "Día 4", msg: "Guardo cada detalle chiquito que me mandas.", yaw: 1.74, pitch: 0.72, color: 0xfca5a5 },
+        { title: "Día 5", msg: "Contigo hasta el silencio se siente cómodo.", yaw: 2.34, pitch: 0.50, color: 0xc4b5fd },
+        { title: "Día 6", msg: "Cada día que pasa es uno menos para verte.", yaw: 2.94, pitch: 0.68, color: 0x6ee7b7 },
+        { title: "Día 7", msg: "Me encanta tu forma de ser, tal cual.", yaw: -2.65, pitch: 0.46, color: 0xfda4af },
+        { title: "Día 8", msg: "Nuestras charlas largas son oro puro.", yaw: -2.05, pitch: 0.66, color: 0x7dd3fc },
+        { title: "Día 9", msg: "Elegirnos bonito siempre va a valer la pena.", yaw: -1.45, pitch: 0.52, color: 0xfef08a },
+        { title: "Día 10", msg: "Gracias por estar ahí cuando más lo necesito.", yaw: -0.92, pitch: 0.74, color: 0xe9d5ff },
+        { title: "Día 11", msg: "El abrazo que te debo va a ser gigante.", yaw: -0.46, pitch: 0.42, color: 0xfdba74 },
+        { title: "Día 12", msg: "Si pido un deseo en el cielo, eres tú.", yaw: 0.25, pitch: 0.86, color: 0xfff1f2 }
+      ];
+
+      const METEOR_EVENTS = [
+        "Pide un deseo rápido, esto pasa una vez.",
+        "Un destello por cada vez que me acordé de ti hoy.",
+        "Que nos alcance el tiempo para todos los planes.",
+        "Directo a tu bandeja de recuerdos bonitos."
+      ];
+
+      function makeGlowTexture(inner, outer) {
+        const c = document.createElement("canvas"); c.width = 64; c.height = 64;
+        const g = c.getContext("2d");
+        const grad = g.createRadialGradient(32, 32, 1, 32, 32, 30);
+        grad.addColorStop(0, inner); grad.addColorStop(0.45, outer); grad.addColorStop(1, "rgba(0,0,0,0)");
+        g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
+        return new THREE.CanvasTexture(c);
+      }
+      const glowTex = makeGlowTexture("rgba(255,255,255,1)", "rgba(253,230,138,0.45)");
+      const fireflyTex = makeGlowTexture("rgba(220,252,231,1)", "rgba(34,197,94,0.45)");
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0b0718);
+      scene.fog = new THREE.FogExp2(0x0b0718, 0.0085);
+
+      const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 260);
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      document.body.appendChild(renderer.domElement);
+
+      const ambientLight = new THREE.AmbientLight(0xbcc8ff, 0.65);
+      scene.add(ambientLight);
+      const sunLight = new THREE.DirectionalLight(0xfff1d6, 1.35);
+      sunLight.position.set(22, 38, 18);
+      scene.add(sunLight);
+
+      // Mapa simple y equilibrado:
+      // - Río en X = 0 (ancho 4.6)
+      // - Dos lagos laterales separados (-19, -9) y (19, 9)
+      // - Puente de madera en Z = 5; puente de piedras en Z = -14
+      const RIVER_HALF_W = 2.3;
+      const LAKE_L = { x: -19, z: -9, r: 5.8 };
+      const LAKE_R = { x: 19, z: 9, r: 5.8 };
+      const BRIDGE_Z = 5, BRIDGE_HALF_L = 4.6, BRIDGE_HALF_W = 2.1;
+      const STONE_BRIDGE_Z = -14;
+
+      function riverX(z) { return Math.sin(z * 0.06) * 0.8; }
+      function isInRiver(x, z, extra = 0) { return Math.abs(x - riverX(z)) < RIVER_HALF_W + extra; }
+      function isInLake(x, z, extra = 0) {
+        return Math.hypot(x - LAKE_L.x, z - LAKE_L.z) < LAKE_L.r + extra ||
+               Math.hypot(x - LAKE_R.x, z - LAKE_R.z) < LAKE_R.r + extra;
+      }
+      function isWater(x, z) { return isInRiver(x, z, 0) || isInLake(x, z, 0); }
+      function isOnWoodBridge(x, z) { return Math.abs(z - BRIDGE_Z) <= BRIDGE_HALF_W && Math.abs(x - riverX(BRIDGE_Z)) <= BRIDGE_HALF_L + 0.8; }
+      function isOnStoneBridge(x, z) { return Math.abs(z - STONE_BRIDGE_Z) <= 1.9 && Math.abs(x - riverX(STONE_BRIDGE_Z)) <= BRIDGE_HALF_L + 0.8; }
+
+      function terrainHeight(x, z) {
+        const dist = Math.hypot(x, z);
+        const hills = Math.sin(x * 0.06) * Math.cos(z * 0.06) * 0.45 + Math.pow(Math.max(0, (dist - 29) / 19), 1.35) * 1.6;
+        let carve = 0;
+        const rDist = Math.abs(x - riverX(z));
+        if (rDist < RIVER_HALF_W + 1.8) carve = Math.max(carve, (1 - rDist / (RIVER_HALF_W + 1.8)) * 1.9);
+        const dL = Math.hypot(x - LAKE_L.x, z - LAKE_L.z);
+        if (dL < LAKE_L.r + 1.8) carve = Math.max(carve, (1 - dL / (LAKE_L.r + 1.8)) * 2.0);
+        const dR = Math.hypot(x - LAKE_R.x, z - LAKE_R.z);
+        if (dR < LAKE_R.r + 1.8) carve = Math.max(carve, (1 - dR / (LAKE_R.r + 1.8)) * 2.0);
+        return hills - carve;
+      }
+
+      // Terreno y agua
+      const terrainGeo = new THREE.CircleGeometry(DOME_RADIUS + 1.5, 112);
+      terrainGeo.rotateX(-Math.PI / 2);
+      const tPos = terrainGeo.attributes.position;
+      for (let i = 0; i < tPos.count; i++) tPos.setY(i, terrainHeight(tPos.getX(i), tPos.getZ(i)));
+      terrainGeo.computeVertexNormals();
+      const terrainMat = new THREE.MeshStandardMaterial({ color: 0x4b8f56, roughness: 0.92 });
+      scene.add(new THREE.Mesh(terrainGeo, terrainMat));
+
+      const waterGeo = new THREE.CircleGeometry(DOME_RADIUS, 64);
+      waterGeo.rotateX(-Math.PI / 2);
+      const waterMat = new THREE.MeshStandardMaterial({ color: 0x3fa7d6, roughness: 0.14, metalness: 0.5, transparent: true, opacity: 0.86 });
+      const waterMesh = new THREE.Mesh(waterGeo, waterMat);
+      waterMesh.position.y = WATER_LEVEL;
+      scene.add(waterMesh);
+
+      const domeGeo = new THREE.SphereGeometry(DOME_RADIUS + 0.5, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2);
+      const domeMat = new THREE.LineBasicMaterial({ color: 0xffd6e7, transparent: true, opacity: 0.22 });
+      scene.add(new THREE.LineSegments(new THREE.WireframeGeometry(domeGeo), domeMat));
+
+      // Puente de madera
+      const woodMat = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.84 });
+      const railMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 });
+      const rxBridge = riverX(BRIDGE_Z);
+      const plankCount = 15;
+      function bridgeY(t) { return WATER_LEVEL + 0.45 + Math.sin(t * Math.PI) * 0.55; }
+      for (let i = 0; i < plankCount; i++) {
+        const t = i / (plankCount - 1);
+        const x = rxBridge + (t - 0.5) * BRIDGE_HALF_L * 2;
+        const y = bridgeY(t);
+        const plank = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.18, BRIDGE_HALF_W * 2), woodMat);
+        plank.position.set(x, y, BRIDGE_Z);
+        plank.rotation.z = Math.cos(t * Math.PI) * 0.15;
+        scene.add(plank);
+        if (i % 3 === 0 || i === plankCount - 1) {
+          for (const sz of [-BRIDGE_HALF_W + 0.14, BRIDGE_HALF_W - 0.14]) {
+            const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.82, 0.14), railMat);
+            post.position.set(x, y + 0.38, BRIDGE_Z + sz);
+            scene.add(post);
+          }
+        }
+      }
+      for (const sz of [-BRIDGE_HALF_W + 0.14, BRIDGE_HALF_W - 0.14]) {
+        for (let i = 0; i < plankCount - 1; i++) {
+          const t0 = i / (plankCount - 1), t1 = (i + 1) / (plankCount - 1);
+          const x0 = rxBridge + (t0 - 0.5) * BRIDGE_HALF_L * 2, x1 = rxBridge + (t1 - 0.5) * BRIDGE_HALF_L * 2;
+          const y0 = bridgeY(t0) + 0.74, y1 = bridgeY(t1) + 0.74;
+          const seg = new THREE.Mesh(new THREE.BoxGeometry(Math.hypot(x1 - x0, y1 - y0) + 0.08, 0.09, 0.09), railMat);
+          seg.position.set((x0 + x1) * 0.5, (y0 + y1) * 0.5, BRIDGE_Z + sz);
+          seg.rotation.z = Math.atan2(y1 - y0, x1 - x0);
+          scene.add(seg);
+        }
+      }
+
+      // Puente de piedras claro y elevado
+      const stoneMat = new THREE.MeshStandardMaterial({ color: 0xcfc4ba, roughness: 0.88 });
+      const rxStone = riverX(STONE_BRIDGE_Z);
+      for (let i = 0; i < 7; i++) {
+        const t = i / 6;
+        const x = rxStone + (t - 0.5) * BRIDGE_HALF_L * 1.9;
+        const y = WATER_LEVEL + 0.42 + Math.sin(t * Math.PI) * 0.18;
+        const slab = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.92, 0.36, 8), stoneMat);
+        slab.position.set(x, y, STONE_BRIDGE_Z);
+        slab.scale.set(1.2, 1, 1.05);
+        scene.add(slab);
+      }
+
+      // Sendero de piedra
+      for (let z = -26; z <= 24; z += 2.3) {
+        if (Math.abs(z - BRIDGE_Z) < 2.8 || Math.abs(z - STONE_BRIDGE_Z) < 2.5) continue;
+        const x = riverX(z);
+        if (isWater(x, z)) continue;
+        const stone = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.66, 0.14, 8), stoneMat);
+        stone.position.set(x, terrainHeight(x, z) + 0.05, z);
+        scene.add(stone);
+      }
+
+      // Cercos secos en los lagos
+      const fenceMat = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.85 });
+      for (const lake of [LAKE_L, LAKE_R]) {
+        const segs = 18, rFence = lake.r + 1.5;
+        for (let i = 0; i < segs; i++) {
+          const a1 = (i / segs) * Math.PI * 2, a2 = ((i + 1) / segs) * Math.PI * 2;
+          const x1 = lake.x + Math.cos(a1) * rFence, z1 = lake.z + Math.sin(a1) * rFence;
+          const x2 = lake.x + Math.cos(a2) * rFence, z2 = lake.z + Math.sin(a2) * rFence;
+          if (isInRiver(x1, z1, 2.4) || isInRiver(x2, z2, 2.4)) continue;
+          const y1 = terrainHeight(x1, z1), y2 = terrainHeight(x2, z2);
+          if (y1 < WATER_LEVEL + 0.35 || y2 < WATER_LEVEL + 0.35) continue;
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.95, 0.15), fenceMat);
+          post.position.set(x1, y1 + 0.25, z1);
+          scene.add(post);
+          const mx = (x1 + x2) * 0.5, mz = (z1 + z2) * 0.5;
+          const bar = new THREE.Mesh(new THREE.BoxGeometry(Math.hypot(x2 - x1, z2 - z1) + 0.06, 0.09, 0.08), fenceMat);
+          bar.position.set(mx, terrainHeight(mx, mz) + 0.5, mz);
+          bar.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
+          scene.add(bar);
+        }
+      }
+
+      // Árboles y arbustos repartidos en ambos lados del bosque
+      const canopyMeshes = [], bushMeshes = [], colliders = [], treeAnchors = [];
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x573a27, roughness: 0.95 });
+
+      function buildTree(kind, ci) {
+        const g = new THREE.Group();
+        const cMat = new THREE.MeshStandardMaterial({ color: SEASONS[0].canopy[ci], roughness: 0.82 });
+        cMat.userData.ci = ci; canopyMeshes.push(cMat);
+        if (kind === 0) {
+          const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.32, 4.6, 8), trunkMat); tr.position.y = 1.9; g.add(tr);
+          [[2.9, 1.7, 2.1], [4.1, 1.3, 1.8], [5.1, 0.85, 1.4]].forEach(([y, r, h]) => { const c = new THREE.Mesh(new THREE.ConeGeometry(r, h, 8), cMat); c.position.y = y; g.add(c); });
+        } else if (kind === 1) {
+          const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.4, 3.5, 8), trunkMat); tr.position.y = 1.35; g.add(tr);
+          [[0, 3.3, 1.7], [-0.95, 2.9, 1.15], [0.95, 3.0, 1.2]].forEach(([x, y, r]) => { const p = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), cMat); p.position.set(x, y, 0); g.add(p); });
+        } else {
+          const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.34, 3.9, 8), trunkMat); tr.position.y = 1.55; g.add(tr);
+          const p = new THREE.Mesh(new THREE.SphereGeometry(1.35, 12, 10), cMat); p.scale.set(1.15, 0.95, 1.15); p.position.y = 3.9; g.add(p);
+        }
+        return g;
+      }
+
+      const treeSlots = [
+        [-10, 15], [-16, 17], [-24, 12], [-28, 2], [-27, -18], [-16, -24], [-9, -27],
+        [10, 16], [17, 20], [26, 16], [30, 3], [27, -8], [18, -22], [10, -26],
+        [-12, 6], [12, -5], [-22, 22], [22, -26], [-32, -8], [32, -16], [-6, 28], [7, 29]
+      ];
+      treeSlots.forEach(([x, z], i) => {
+        if (isWater(x, z)) return;
+        const y = terrainHeight(x, z);
+        const tree = buildTree(i % 3, i % 4);
+        tree.position.set(x, y - 0.45, z);
+        const sc = 0.88 + (i % 3) * 0.14; tree.scale.setScalar(sc);
+        scene.add(tree);
+        colliders.push({ x, z, r: 0.72 * sc });
+        treeAnchors.push({ x, y, z });
+      });
+
+      const bushSlots = [
+        [-8, 12], [-14, 13], [-21, 6], [-11, -11], [-12, -20],
+        [8, 12], [13, 15], [11, 1], [12, -11], [14, -19],
+        [-7, 22], [7, 23], [-20, -2], [21, 19]
+      ];
+      const bushAnchors = [];
+      bushSlots.forEach(([x, z], i) => {
+        if (isWater(x, z)) return;
+        const y = terrainHeight(x, z);
+        const bi = i % 3;
+        const bMat = new THREE.MeshStandardMaterial({ color: SEASONS[0].bush[bi], emissive: 0x16a34a, emissiveIntensity: 0.14, roughness: 0.9 });
+        bMat.userData.bi = bi; bushMeshes.push(bMat);
+        const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.68, 1), bMat);
+        bush.position.set(x, y + 0.14, z); bush.scale.y = 0.62;
+        scene.add(bush);
+        bushAnchors.push({ x, y, z });
+      });
+
+      // Luciérnagas
+      const fireflyGeo = new THREE.BufferGeometry(), ffCount = 64, ffArr = new Float32Array(ffCount * 3);
+      for (let i = 0; i < ffCount; i++) {
+        const b = bushAnchors[i % Math.max(1, bushAnchors.length)] || { x: 8, y: 0.5, z: 10 };
+        ffArr[i * 3] = b.x + ((i % 5) - 2) * 0.45;
+        ffArr[i * 3 + 1] = b.y + 0.65 + (i % 3) * 0.4;
+        ffArr[i * 3 + 2] = b.z + (((i * 3) % 5) - 2) * 0.45;
+      }
+      fireflyGeo.setAttribute("position", new THREE.BufferAttribute(ffArr, 3));
+      const fireflyMat = new THREE.PointsMaterial({ map: fireflyTex, color: 0x86efac, size: 0.72, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+      scene.add(new THREE.Points(fireflyGeo, fireflyMat));
+
+      // Patos
+      const ducks = [];
+      const duckBodyMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 });
+      const duckHeadMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.4 });
+      const beakMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b });
+      for (let i = 0; i < 6; i++) {
+        const dg = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), duckBodyMat); body.scale.set(1.3, 0.78, 0.88);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 8), duckHeadMat); head.position.set(0.35, 0.22, 0);
+        const beak = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.2, 6), beakMat); beak.rotation.z = -Math.PI / 2; beak.position.set(0.54, 0.2, 0);
+        dg.add(body, head, beak); scene.add(dg);
+        ducks.push({ g: dg, lake: i % 2 === 0 ? LAKE_L : LAKE_R, angle: i * 1.2, radius: 1.5 + (i % 2) * 1.0, speed: 0.22 + (i % 3) * 0.04 });
+      }
+
+      // Estrellas de fondo
+      const starGeo = new THREE.BufferGeometry(), sArr = new Float32Array(900 * 3);
+      for (let i = 0; i < 900; i++) {
+        const th = Math.random() * Math.PI * 2, ph = Math.acos(Math.random() * 0.92), rr = 110;
+        sArr[i * 3] = rr * Math.sin(ph) * Math.cos(th); sArr[i * 3 + 1] = rr * Math.cos(ph); sArr[i * 3 + 2] = rr * Math.sin(ph) * Math.sin(th);
+      }
+      starGeo.setAttribute("position", new THREE.BufferAttribute(sArr, 3));
+      const starMat = new THREE.PointsMaterial({ map: glowTex, color: 0xffffff, size: 1.8, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending });
+      scene.add(new THREE.Points(starGeo, starMat));
+
+      // Estrellas especiales clicables
+      const pickableStars = [];
+      const specialStarMeshes = SPECIAL_STARS.map((s, idx) => {
+        const r = 74, g = new THREE.Group();
+        g.position.set(Math.cos(s.pitch) * Math.sin(s.yaw) * r, Math.sin(s.pitch) * r, Math.cos(s.pitch) * Math.cos(s.yaw) * r);
+        const core = new THREE.Mesh(new THREE.OctahedronGeometry(1.3, 0), new THREE.MeshBasicMaterial({ color: s.color }));
+        core.userData.starIdx = idx; pickableStars.push(core);
+        const hit = new THREE.Mesh(new THREE.SphereGeometry(3.4, 8, 8), new THREE.MeshBasicMaterial({ visible: false }));
+        hit.userData.starIdx = idx; pickableStars.push(hit);
+        g.add(core, hit);
+        g.add(new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.12, 8, 28), new THREE.MeshBasicMaterial({ color: s.color, transparent: true, opacity: 0.75 })));
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: s.color, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending }));
+        sp.scale.set(7.2, 7.2, 1); g.add(sp);
+        scene.add(g); return g;
+      });
+
+      // Hojas de Otoño
+      const leafGeo = new THREE.BufferGeometry(), leafArr = new Float32Array(70 * 3);
+      for (let i = 0; i < 70; i++) {
+        const ta = treeAnchors[i % Math.max(1, treeAnchors.length)] || { x: 8, y: 3, z: 10 };
+        leafArr[i * 3] = ta.x + ((i % 5) - 2) * 0.7; leafArr[i * 3 + 1] = ta.y + 2.8 + (i % 3) * 0.7; leafArr[i * 3 + 2] = ta.z + (((i * 3) % 5) - 2) * 0.7;
+      }
+      leafGeo.setAttribute("position", new THREE.BufferAttribute(leafArr, 3));
+      const autumnLeaves = new THREE.Points(leafGeo, new THREE.PointsMaterial({ map: glowTex, color: 0xf59e0b, size: 0.85, transparent: true, opacity: 0.9, depthWrite: false }));
+      autumnLeaves.visible = false; scene.add(autumnLeaves);
+
+      // Estrella fugaz
+      const meteorGroup = new THREE.Group();
+      meteorGroup.add(new THREE.Mesh(new THREE.SphereGeometry(1.05, 16, 16), new THREE.MeshBasicMaterial({ color: 0xffffff })));
+      const mHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xfde68a, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending }));
+      mHalo.scale.set(15, 15, 1); meteorGroup.add(mHalo);
+      const trailSegs = [];
+      for (let i = 1; i <= 9; i++) {
+        const seg = new THREE.Mesh(new THREE.SphereGeometry(Math.max(0.15, 1.0 - i * 0.095), 10, 10), new THREE.MeshBasicMaterial({ color: i < 5 ? 0xfde68a : 0xf472b6, transparent: true, opacity: 0.7 - i * 0.065 }));
+        seg.position.set(0, 0, -i * 1.9); meteorGroup.add(seg); trailSegs.push(seg);
+      }
+      meteorGroup.visible = false; scene.add(meteorGroup);
+
+      // Estado
+      let started = false, worldTime = 60;
+      let px = riverX(14), pz = 14;
+      let yaw = 0, pitch = 0.22, targetYaw = 0, targetPitch = 0.22;
+      let fov = 65, targetFov = 65, inspecting = false, selectedStar = 0, followMeteor = false;
+      let joyActive = false, joyId = null, joyX = 0, joyY = 0;
+      const keys = {};
+      let dragging = false, moved = false, lastX = 0, lastY = 0;
+      const raycaster = new THREE.Raycaster(), pointerNDC = new THREE.Vector2();
+      let meteorCooldown = 35 + Math.random() * 25, meteorState = "idle", meteorTimer = 0, meteorMsgIdx = 0;
+      let mYaw = 0, mPitch = 0.76;
+      let audioCtx = null, soundOn = true;
+
+      function chime(freq = 523.25, dur = 0.65) {
+        if (!soundOn) return;
+        try {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+          const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+          o.type = "triangle"; o.frequency.value = freq;
+          g.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.05, audioCtx.currentTime + 0.03);
+          g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+          o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + dur + 0.04);
+        } catch (_) {}
+      }
+
+      function wrapAngle(a) { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; }
+
+      function aimAtWorldPos(pos) {
+        const dx = pos.x - camera.position.x, dy = pos.y - camera.position.y, dz = pos.z - camera.position.z;
+        targetYaw = Math.atan2(dx, dz);
+        targetPitch = Math.atan2(dy, Math.max(0.001, Math.hypot(dx, dz)));
+      }
+
+      function applySeasonTheme(s) {
+        const r = document.documentElement.style;
+        r.setProperty("--accent", s.accent); r.setProperty("--accent-2", s.accent2); r.setProperty("--panel", s.panel); r.setProperty("--border", s.border);
+        terrainMat.color.setHex(s.grass); waterMat.color.setHex(s.water); domeMat.color.setHex(s.rib);
+        canopyMeshes.forEach(m => m.color.setHex(s.canopy[m.userData.ci]));
+        bushMeshes.forEach(m => m.color.setHex(s.bush[m.userData.bi]));
+        autumnLeaves.visible = s.hasParticles;
+      }
+
+      function openStar(idx) {
+        followMeteor = false; followMeteorBtn.classList.remove("primary");
+        selectedStar = (idx + SPECIAL_STARS.length) % SPECIAL_STARS.length;
+        const s = SPECIAL_STARS[selectedStar];
+        inspecting = true; targetFov = 32;
+        aimAtWorldPos(specialStarMeshes[selectedStar].position);
+        starTag.textContent = `${selectedStar + 1} / ${SPECIAL_STARS.length}`;
+        starTitle.textContent = s.title; starMsg.textContent = s.msg;
+        starCard.classList.add("show"); starBar.classList.remove("show");
+        chime(440 + (selectedStar % 6) * 70, 0.7);
+      }
+
+      function closeStar() {
+        inspecting = false; if (!followMeteor) targetFov = 65;
+        starCard.classList.remove("show");
+        if (started) starBar.classList.add("show");
+      }
+
+      function triggerMeteorEvent() { closeStar(); meteorState = "warning"; meteorTimer = 2.4; meteorAlert.classList.add("show"); }
+      function startMeteorFlight() {
+        meteorAlert.classList.remove("show"); meteorState = "active"; meteorTimer = 6.4;
+        mYaw = wrapAngle(yaw - 0.55); mPitch = 0.78; followMeteor = true; meteorGroup.visible = true;
+        meteorBanner.textContent = `✦ ${METEOR_EVENTS[meteorMsgIdx++ % METEOR_EVENTS.length]}`;
+        meteorBanner.classList.add("show");
+        followMeteorBtn.style.display = "inline-flex"; followMeteorBtn.classList.add("primary");
+        chime(880, 1.1);
+      }
+
+      function formatMMSS(sec) { const s = Math.max(0, Math.ceil(sec)); return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`; }
+
+      function canWalkTo(x, z) {
+        if (Math.hypot(x, z) > DOME_RADIUS - 2.6) return false;
+        if (isOnWoodBridge(x, z) || isOnStoneBridge(x, z)) return true;
+        return !isWater(x, z);
+      }
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const dt = 1 / 60;
+        const cyclePos = worldTime % CYCLE_DURATION, isDay = cyclePos < DAY_DURATION;
+        const meteorBusy = meteorState === "warning" || meteorState === "active";
+
+        if (started) {
+          if (!(!isDay && meteorBusy && cyclePos > CYCLE_DURATION - 4.5)) worldTime += dt;
+
+          const rightHeld = keys["KeyD"] || keys["ArrowRight"] || keys["d"];
+          const leftHeld  = keys["KeyA"] || keys["ArrowLeft"]  || keys["a"];
+          const fwdHeld   = keys["KeyW"] || keys["ArrowUp"]    || keys["w"];
+          const backHeld  = keys["KeyS"] || keys["ArrowDown"]  || keys["s"];
+
+          const strafe = joyX + (rightHeld ? 1 : 0) - (leftHeld ? 1 : 0);
+          const forward = joyY + (fwdHeld ? 1 : 0) - (backHeld ? 1 : 0);
+          const mag = Math.hypot(strafe, forward);
+          if (mag > 0.04) {
+            const nx = strafe / Math.max(1, mag), nz = forward / Math.max(1, mag);
+            const fwdX = Math.sin(yaw), fwdZ = Math.cos(yaw), rightX = -Math.cos(yaw), rightZ = Math.sin(yaw);
+            const stepX = (fwdX * nz + rightX * nx) * 0.22;
+            const stepZ = (fwdZ * nz + rightZ * nx) * 0.22;
+
+            let candX = px + stepX;
+            for (const c of colliders) {
+              const dx = candX - c.x, dz = pz - c.z, d = Math.hypot(dx, dz);
+              if (d < c.r + 0.45 && d > 0.001) candX = c.x + (dx / d) * (c.r + 0.45);
+            }
+            if (canWalkTo(candX, pz)) px = candX;
+
+            let candZ = pz + stepZ;
+            for (const c of colliders) {
+              const dx = px - c.x, dz = candZ - c.z, d = Math.hypot(dx, dz);
+              if (d < c.r + 0.45 && d > 0.001) candZ = c.z + (dz / d) * (c.r + 0.45);
+            }
+            if (canWalkTo(px, candZ)) pz = candZ;
+          }
+
+          if (!isDay) {
+            if (meteorState === "idle") { meteorCooldown -= dt; if (meteorCooldown <= 0 && Math.random() < 0.0025) triggerMeteorEvent(); }
+            else if (meteorState === "warning") { meteorTimer -= dt; if (meteorTimer <= 0) startMeteorFlight(); }
+            else if (meteorState === "active") {
+              meteorTimer -= dt;
+              const prevPos = meteorGroup.position.clone();
+              mYaw = wrapAngle(mYaw + 0.2 * dt); mPitch -= 0.06 * dt;
+              const mr = 78;
+              meteorGroup.position.set(Math.cos(mPitch) * Math.sin(mYaw) * mr, Math.sin(mPitch) * mr, Math.cos(mPitch) * Math.cos(mYaw) * mr);
+              if (prevPos.lengthSq() > 0.1) meteorGroup.lookAt(meteorGroup.position.clone().add(meteorGroup.position.clone().sub(prevPos)));
+              trailSegs.forEach((seg, i) => { seg.rotation.z = worldTime * 4 + i; });
+              if (meteorTimer <= 0) {
+                meteorState = "idle"; meteorGroup.visible = false; meteorBanner.classList.remove("show");
+                followMeteorBtn.style.display = "none";
+                if (followMeteor) { followMeteor = false; targetFov = 65; }
+                meteorCooldown = 44 + Math.random() * 44;
+              }
+            }
+          }
+        }
+
+        const season = SEASONS[Math.floor(worldTime / SEASON_DURATION) % SEASONS.length];
+        applySeasonTheme(season);
+
+        const cPos = worldTime % CYCLE_DURATION, dayNow = cPos < DAY_DURATION;
+        let dayFactor = 0;
+        if (cPos < 10) dayFactor = cPos / 10; else if (cPos < DAY_DURATION - 10) dayFactor = 1; else if (cPos < DAY_DURATION) dayFactor = (DAY_DURATION - cPos) / 10;
+
+        const skyColor = new THREE.Color(season.skyNight).lerp(new THREE.Color(season.skyDay), dayFactor);
+        scene.background.copy(skyColor); scene.fog.color.copy(skyColor);
+        sunLight.intensity = 0.28 + dayFactor * 1.35; ambientLight.intensity = 0.35 + dayFactor * 0.45;
+        starMat.opacity = Math.max(0.08, 1 - dayFactor * 0.92);
+
+        const nightFactor = Math.max(0, 1 - dayFactor * 1.2);
+        bushMeshes.forEach(m => { m.emissiveIntensity = nightFactor * 0.2; });
+        fireflyMat.opacity = nightFactor * 0.85;
+        if (nightFactor > 0.05) {
+          const fp = fireflyGeo.attributes.position;
+          for (let i = 0; i < fp.count; i++) fp.setY(i, fp.getY(i) + Math.sin(worldTime * 2 + i) * 0.009);
+          fp.needsUpdate = true;
+        }
+
+        seasonBadge.textContent = season.name; phaseBadge.textContent = dayNow ? "Día" : "Noche";
+        timerBadge.textContent = formatMMSS(dayNow ? DAY_DURATION - cPos : CYCLE_DURATION - cPos);
+
+        fov += (targetFov - fov) * 0.09; camera.fov = fov; camera.updateProjectionMatrix();
+
+        let groundY = Math.max(terrainHeight(px, pz), WATER_LEVEL + 0.25);
+        if (isOnWoodBridge(px, pz)) {
+          const t = Math.max(0, Math.min(1, (px - (rxBridge - BRIDGE_HALF_L)) / (BRIDGE_HALF_L * 2)));
+          groundY = bridgeY(t) + 0.14;
+        } else if (isOnStoneBridge(px, pz)) {
+          groundY = WATER_LEVEL + 0.56;
+        }
+        camera.position.set(px, groundY + 1.82, pz);
+
+        if (followMeteor && meteorState === "active") aimAtWorldPos(meteorGroup.position);
+        if (inspecting) aimAtWorldPos(specialStarMeshes[selectedStar].position);
+
+        yaw += wrapAngle(targetYaw - yaw) * 0.12;
+        pitch += (targetPitch - pitch) * 0.12;
+        camera.lookAt(px + Math.cos(pitch) * Math.sin(yaw) * 10, groundY + 1.82 + Math.sin(pitch) * 10, pz + Math.cos(pitch) * Math.cos(yaw) * 10);
+
+        specialStarMeshes.forEach((g, i) => { g.rotation.y += 0.008; g.rotation.x = Math.sin(worldTime + i) * 0.25; });
+        waterMesh.position.y = WATER_LEVEL + Math.sin(worldTime * 1.4) * 0.04;
+
+        ducks.forEach(d => {
+          d.angle += d.speed * dt;
+          d.g.position.set(d.lake.x + Math.cos(d.angle) * d.radius, waterMesh.position.y + 0.14, d.lake.z + Math.sin(d.angle) * d.radius);
+          d.g.rotation.y = -d.angle + Math.PI / 2; d.g.rotation.z = Math.sin(worldTime * 3 + d.angle) * 0.06;
+        });
+
+        if (autumnLeaves.visible) {
+          const lp = leafGeo.attributes.position;
+          for (let i = 0; i < lp.count; i++) {
+            let ly = lp.getY(i) - 0.035;
+            if (ly < 0.3) { const ta = treeAnchors[i % Math.max(1, treeAnchors.length)] || { x: 8, y: 3, z: 10 }; lp.setX(i, ta.x + ((i % 5) - 2) * 0.7); ly = ta.y + 3.0; lp.setZ(i, ta.z + (((i * 3) % 5) - 2) * 0.7); }
+            lp.setY(i, ly);
+          }
+          lp.needsUpdate = true;
+        }
+        renderer.render(scene, camera);
+      }
+
+      // Joystick táctil y de puntero
+      function updateJoyFromClient(clientX, clientY) {
+        const rect = joyWrap.getBoundingClientRect();
+        const dx = clientX - (rect.left + rect.width / 2);
+        const dy = clientY - (rect.top + rect.height / 2);
+        const max = 34, d = Math.hypot(dx, dy);
+        const cx = d > max ? (dx / d) * max : dx;
+        const cy = d > max ? (dy / d) * max : dy;
+        joyKnob.style.transform = `translate(${cx}px, ${cy}px)`;
+        joyX = cx / max; joyY = -cy / max;
+      }
+      joyWrap.addEventListener("pointerdown", e => {
+        e.stopPropagation();
+        joyActive = true; joyId = e.pointerId;
+        joyWrap.setPointerCapture?.(e.pointerId);
+        updateJoyFromClient(e.clientX, e.clientY);
+      });
+      joyWrap.addEventListener("pointermove", e => {
+        if (!joyActive || e.pointerId !== joyId) return;
+        e.stopPropagation();
+        updateJoyFromClient(e.clientX, e.clientY);
+      });
+      const releaseJoy = e => {
+        if (e && joyId !== null && e.pointerId !== joyId) return;
+        joyActive = false; joyId = null; joyX = 0; joyY = 0;
+        joyKnob.style.transform = "translate(0,0)";
+      };
+      joyWrap.addEventListener("pointerup", releaseJoy);
+      joyWrap.addEventListener("pointercancel", releaseJoy);
+
+      window.addEventListener("keydown", e => {
+        keys[e.code] = true;
+        keys[e.key.toLowerCase()] = true;
+      });
+      window.addEventListener("keyup", e => {
+        keys[e.code] = false;
+        keys[e.key.toLowerCase()] = false;
+      });
+
+      renderer.domElement.addEventListener("pointerdown", e => {
+        if (!started || inspecting) return;
+        dragging = true; moved = false; lastX = e.clientX; lastY = e.clientY;
+        if (followMeteor) { followMeteor = false; followMeteorBtn.classList.remove("primary"); targetYaw = yaw; targetPitch = pitch; }
+      });
+      window.addEventListener("pointermove", e => {
+        if (!dragging || inspecting) return;
+        const dx = e.clientX - lastX, dy = e.clientY - lastY;
+        if (Math.hypot(dx, dy) > 5) moved = true;
+        lastX = e.clientX; lastY = e.clientY;
+        targetYaw = wrapAngle(targetYaw - dx * 0.0055); targetPitch = Math.max(-0.35, Math.min(1.22, targetPitch + dy * 0.0045));
+      });
+      window.addEventListener("pointerup", e => {
+        if (!dragging) return; dragging = false;
+        if (moved || inspecting) return;
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1; pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointerNDC, camera);
+        const hits = raycaster.intersectObjects(pickableStars, false);
+        if (hits.length > 0) openStar(hits[0].object.userData.starIdx);
+      });
+
+      enterBtn.addEventListener("click", () => { started = true; intro.classList.add("gone"); joyWrap.classList.add("show"); starBar.classList.add("show"); chime(523.25, 0.7); });
+      followMeteorBtn.addEventListener("click", () => { if (meteorState !== "active") return; followMeteor = !followMeteor; targetFov = followMeteor ? 36 : 65; followMeteorBtn.classList.toggle("primary", followMeteor); });
+      viewStarBtn.addEventListener("click", () => {
+        let best = 0, dMin = Infinity;
+        SPECIAL_STARS.forEach((s, i) => { const d = Math.hypot(wrapAngle(s.yaw - yaw), s.pitch - pitch); if (d < dMin) { dMin = d; best = i; } });
+        openStar(best);
+      });
+      prevStarBtn.addEventListener("click", () => openStar(selectedStar - 1));
+      nextStarBtn.addEventListener("click", () => openStar(selectedStar + 1));
+      closeStarBtn.addEventListener("click", closeStar);
+      soundBtn.addEventListener("click", () => { soundOn = !soundOn; soundBtn.textContent = soundOn ? "🔊" : "🔇"; if (soundOn) chime(659.25, 0.3); });
+
+      window.addEventListener("resize", () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+      animate();
+    })();
+  </script>
+</body>
+</html>
       --accent-2: #fbcfe8;
       --panel: rgba(24, 14, 28, 0.8);
       --border: rgba(249, 168, 212, 0.35);
