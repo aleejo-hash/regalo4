@@ -112,10 +112,10 @@
       const WATER_LEVEL = 0;
 
       const SEASONS = [
-        { name: "Primavera", accent: "#f472b6", accent2: "#fbcfe8", panel: "rgba(33,14,29,0.8)", border: "rgba(249,168,212,0.38)", grass: 0x4b8f56, shore: 0xb79f78, bed: 0x1e4a52, water: 0x3fa7d6, rib: 0xffd6e7, skyNight: 0x0b0718, skyDay: 0x6ea8d6, skySunset: 0xf472b6, cloudDay: 0xfff5f9, cloudNight: 0x2a2342, cloudSunset: 0xfed7aa, moonGlow: 0xdbeafe },
-        { name: "Verano", accent: "#38bdf8", accent2: "#fde68a", panel: "rgba(10,26,38,0.8)", border: "rgba(125,211,252,0.38)", grass: 0x3a7d44, shore: 0xc9b080, bed: 0x13424c, water: 0x2ec4b6, rib: 0xbae6fd, skyNight: 0x060c1d, skyDay: 0x3b8fd1, skySunset: 0xf97316, cloudDay: 0xf8fafc, cloudNight: 0x1d2d4a, cloudSunset: 0xfde68a, moonGlow: 0xbae6fd },
-        { name: "Otoño", accent: "#fb923c", accent2: "#fde68a", panel: "rgba(36,17,11,0.82)", border: "rgba(253,186,116,0.38)", grass: 0x8a6035, shore: 0xa6825c, bed: 0x2c3c44, water: 0x5c7a89, rib: 0xfed7aa, skyNight: 0x140814, skyDay: 0xc28a6b, skySunset: 0xea580c, cloudDay: 0xffedd5, cloudNight: 0x382034, cloudSunset: 0xfdba74, moonGlow: 0xfde68a },
-        { name: "Invierno", accent: "#93c5fd", accent2: "#e0f2fe", panel: "rgba(11,20,38,0.82)", border: "rgba(186,230,253,0.38)", grass: 0xd0e0eb, shore: 0x9ab0bd, bed: 0x1f3a4f, water: 0x74a8c9, rib: 0xe0f2fe, skyNight: 0x050a18, skyDay: 0x8fb2d4, skySunset: 0xc084fc, cloudDay: 0xf1f5f9, cloudNight: 0x223354, cloudSunset: 0xfbcfe8, moonGlow: 0xe0f2fe }
+        { name: "Primavera", accent: "#f472b6", accent2: "#fbcfe8", panel: "rgba(33,14,29,0.8)", border: "rgba(249,168,212,0.38)", grass: 0x4b8f56, shore: 0xb79f78, bed: 0x1e4a52, water: 0x3fa7d6, rib: 0xffd6e7, skyNight: 0x0b0718, skyDay: 0x6ea8d6, skySunset: 0xf472b6, cloudDay: 0xfff5f9, cloudNight: 0x2a2342, cloudSunset: 0xfed7aa, moonGlow: 0xdbeafe, foliageA: 0x5ca363, foliageB: 0x86c47a, bush: 0x3f8550, leafTint: 0xffb3d9, flowers: [0xf9a8d4, 0xfde68a, 0xe9d5ff, 0xffffff] },
+        { name: "Verano", accent: "#38bdf8", accent2: "#fde68a", panel: "rgba(10,26,38,0.8)", border: "rgba(125,211,252,0.38)", grass: 0x3a7d44, shore: 0xc9b080, bed: 0x13424c, water: 0x2ec4b6, rib: 0xbae6fd, skyNight: 0x060c1d, skyDay: 0x3b8fd1, skySunset: 0xf97316, cloudDay: 0xf8fafc, cloudNight: 0x1d2d4a, cloudSunset: 0xfde68a, moonGlow: 0xbae6fd, foliageA: 0x2f7a42, foliageB: 0x539e54, bush: 0x2b6e3c, leafTint: 0x86efac, flowers: [0xfde047, 0xfb7185, 0x38bdf8, 0xfef9c3] },
+        { name: "Otoño", accent: "#fb923c", accent2: "#fde68a", panel: "rgba(36,17,11,0.82)", border: "rgba(253,186,116,0.38)", grass: 0x8a6035, shore: 0xa6825c, bed: 0x2c3c44, water: 0x5c7a89, rib: 0xfed7aa, skyNight: 0x140814, skyDay: 0xc28a6b, skySunset: 0xea580c, cloudDay: 0xffedd5, cloudNight: 0x382034, cloudSunset: 0xfdba74, moonGlow: 0xfde68a, foliageA: 0xd97724, foliageB: 0xeab308, bush: 0x9a4e26, leafTint: 0xfdba74, flowers: [0xf97316, 0xfacc15, 0xdc2626, 0xfef3c7] },
+        { name: "Invierno", accent: "#93c5fd", accent2: "#e0f2fe", panel: "rgba(11,20,38,0.82)", border: "rgba(186,230,253,0.38)", grass: 0xd0e0eb, shore: 0x9ab0bd, bed: 0x1f3a4f, water: 0x74a8c9, rib: 0xe0f2fe, skyNight: 0x050a18, skyDay: 0x8fb2d4, skySunset: 0xc084fc, cloudDay: 0xf1f5f9, cloudNight: 0x223354, cloudSunset: 0xfbcfe8, moonGlow: 0xe0f2fe, foliageA: 0x4b6b7c, foliageB: 0xcbd5e1, bush: 0x3b5869, leafTint: 0xe0f2fe, flowers: [0xbae6fd, 0xe2e8f0, 0xc4b5fd, 0xffffff] }
       ];
 
       const SPECIAL_STARS = [
@@ -145,6 +145,17 @@
         return t * t * (3 - 2 * t);
       }
 
+      function mulberry32(seed) {
+        let a = seed >>> 0;
+        return function () {
+          a |= 0; a = (a + 0x6d2b79f5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+      const rng = mulberry32(14062026);
+
       function makeGlowTexture(inner, outer) {
         const c = document.createElement("canvas"); c.width = 64; c.height = 64;
         const g = c.getContext("2d");
@@ -152,6 +163,51 @@
         grad.addColorStop(0, inner); grad.addColorStop(0.45, outer); grad.addColorStop(1, "rgba(0,0,0,0)");
         g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
         return new THREE.CanvasTexture(c);
+      }
+
+      function makeLeafTexture() {
+        const c = document.createElement("canvas");
+        c.width = 128; c.height = 128;
+        const g = c.getContext("2d");
+        g.clearRect(0, 0, 128, 128);
+
+        g.save();
+        g.translate(64, 64);
+        g.rotate(-0.35);
+
+        const grad = g.createLinearGradient(-34, -46, 36, 48);
+        grad.addColorStop(0, "#ffffff");
+        grad.addColorStop(0.6, "#e8f5e9");
+        grad.addColorStop(1, "#cbd5e1");
+
+        g.beginPath();
+        g.moveTo(0, -48);
+        g.bezierCurveTo(38, -28, 42, 16, 0, 48);
+        g.bezierCurveTo(-42, 16, -38, -28, 0, -48);
+        g.closePath();
+        g.fillStyle = grad;
+        g.fill();
+
+        g.lineWidth = 3;
+        g.strokeStyle = "rgba(255,255,255,0.85)";
+        g.stroke();
+
+        // Nervadura central y laterales
+        g.lineWidth = 2.4;
+        g.strokeStyle = "rgba(255,255,255,0.75)";
+        g.beginPath();
+        g.moveTo(0, -42);
+        g.lineTo(0, 45);
+        for (let y = -24; y <= 24; y += 16) {
+          g.moveTo(0, y); g.lineTo(18, y - 9);
+          g.moveTo(0, y); g.lineTo(-18, y - 9);
+        }
+        g.stroke();
+        g.restore();
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
       }
 
       function makeMoonTexture() {
@@ -172,6 +228,7 @@
       const glowTex = makeGlowTexture("rgba(255,255,255,1)", "rgba(253,230,138,0.45)");
       const sunHaloTex = makeGlowTexture("rgba(255,248,220,0.95)", "rgba(251,191,36,0.38)");
       const moonTex = makeMoonTexture();
+      const leafTex = makeLeafTexture();
 
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(0x0b0718);
@@ -228,13 +285,10 @@
         return WATER_LEVEL + (hills + 0.35) * shorePlateau * hillsBlend + bedDepth * waterDrop - rimDrop;
       }
 
-      // Constructor de malla polar: borde exterior circular exacto en DOME_RADIUS (sin serrucho)
       function createPolarDiskGeometry(radialSegs, ringSegs, maxRadius) {
         const positions = [];
         const indices = [];
-
-        positions.push(0, 0, 0); // centro
-
+        positions.push(0, 0, 0);
         for (let r = 1; r <= ringSegs; r++) {
           const rad = (r / ringSegs) * maxRadius;
           for (let a = 0; a < radialSegs; a++) {
@@ -242,38 +296,30 @@
             positions.push(Math.cos(theta) * rad, 0, Math.sin(theta) * rad);
           }
         }
-
         for (let a = 0; a < radialSegs; a++) {
           const next = (a + 1) % radialSegs;
           indices.push(0, 1 + next, 1 + a);
         }
-
         for (let r = 1; r < ringSegs; r++) {
           const ringStart = 1 + (r - 1) * radialSegs;
           const nextStart = 1 + r * radialSegs;
           for (let a = 0; a < radialSegs; a++) {
             const next = (a + 1) % radialSegs;
-            const i0 = ringStart + a;
-            const i1 = ringStart + next;
-            const i2 = nextStart + a;
-            const i3 = nextStart + next;
-            indices.push(i0, i1, i2);
-            indices.push(i1, i3, i2);
+            const i0 = ringStart + a, i1 = ringStart + next, i2 = nextStart + a, i3 = nextStart + next;
+            indices.push(i0, i1, i2); indices.push(i1, i3, i2);
           }
         }
-
         const geo = new THREE.BufferGeometry();
         geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
         geo.setIndex(indices);
         return geo;
       }
 
-      // 1) Malla TIERRA limitada exactamente a DOME_RADIUS
+      // 1) TIERRA
       const landGeo = createPolarDiskGeometry(160, 46, DOME_RADIUS);
       const lp = landGeo.attributes.position;
       const landColors = new Float32Array(lp.count * 3);
       const landDWaters = new Float32Array(lp.count);
-
       for (let i = 0; i < lp.count; i++) {
         const vx = lp.getX(i), vz = lp.getZ(i);
         lp.setY(i, getLandHeight(vx, vz));
@@ -281,7 +327,6 @@
       }
       landGeo.setAttribute("color", new THREE.BufferAttribute(landColors, 3));
       landGeo.computeVertexNormals();
-
       const landMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0.02 });
       const landMesh = new THREE.Mesh(landGeo, landMat);
       landMesh.name = "tierra";
@@ -290,54 +335,34 @@
       const tmpGrass = new THREE.Color(), tmpShore = new THREE.Color(), tmpBed = new THREE.Color(), tmpVCol = new THREE.Color();
       let lastSeasonIdx = -1;
       function updateTerrainColors(season) {
-        tmpGrass.setHex(season.grass);
-        tmpShore.setHex(season.shore);
-        tmpBed.setHex(season.bed);
+        tmpGrass.setHex(season.grass); tmpShore.setHex(season.shore); tmpBed.setHex(season.bed);
         const cAttr = landGeo.attributes.color;
         for (let i = 0; i < lp.count; i++) {
           const d = landDWaters[i];
-          if (d < -0.3) {
-            const t = smoothstep(-0.3, -3.2, d);
-            tmpVCol.copy(tmpShore).lerp(tmpBed, t);
-          } else if (d < 2.6) {
-            const t = smoothstep(-0.3, 2.6, d);
-            tmpVCol.copy(tmpShore).lerp(tmpGrass, t);
-          } else {
-            tmpVCol.copy(tmpGrass);
-          }
+          if (d < -0.3) tmpVCol.copy(tmpShore).lerp(tmpBed, smoothstep(-0.3, -3.2, d));
+          else if (d < 2.6) tmpVCol.copy(tmpShore).lerp(tmpGrass, smoothstep(-0.3, 2.6, d));
+          else tmpVCol.copy(tmpGrass);
           cAttr.setXYZ(i, tmpVCol.r, tmpVCol.g, tmpVCol.b);
         }
         cAttr.needsUpdate = true;
       }
-      updateTerrainColors(SEASONS[0]);
 
-      // 2) Malla AGUA DINÁMICA con borde circular suave en DOME_RADIUS
+      // 2) AGUA DINÁMICA
       const waterGeo = createPolarDiskGeometry(160, 46, DOME_RADIUS);
       const wp = waterGeo.attributes.position;
       const wAlphas = new Float32Array(wp.count);
       const wBaseCoords = new Float32Array(wp.count * 2);
-
       for (let i = 0; i < wp.count; i++) {
         const wx = wp.getX(i), wz = wp.getZ(i);
-        wBaseCoords[i * 2] = wx;
-        wBaseCoords[i * 2 + 1] = wz;
+        wBaseCoords[i * 2] = wx; wBaseCoords[i * 2 + 1] = wz;
         const d = distToWaterEdge(wx, wz);
         const r = Math.hypot(wx, wz);
-        const waterMask = 1 - smoothstep(-0.7, 0.35, d);
-        const domeEdgeMask = 1 - smoothstep(DOME_RADIUS - 1.6, DOME_RADIUS - 0.15, r);
-        wAlphas[i] = waterMask * domeEdgeMask * 0.86;
+        wAlphas[i] = (1 - smoothstep(-0.7, 0.35, d)) * (1 - smoothstep(DOME_RADIUS - 1.6, DOME_RADIUS - 0.15, r)) * 0.86;
       }
       waterGeo.setAttribute("aAlpha", new THREE.BufferAttribute(wAlphas, 1));
       waterGeo.computeVertexNormals();
-
       const waterMat = new THREE.MeshStandardMaterial({
-        color: SEASONS[0].water,
-        roughness: 0.16,
-        metalness: 0.42,
-        transparent: true,
-        depthWrite: false,
-        polygonOffset: true,
-        polygonOffsetFactor: -1
+        color: SEASONS[0].water, roughness: 0.16, metalness: 0.42, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1
       });
       waterMat.onBeforeCompile = (shader) => {
         shader.vertexShader = shader.vertexShader
@@ -352,7 +377,7 @@
       waterMesh.position.y = WATER_LEVEL;
       scene.add(waterMesh);
 
-      // Domo + anillo base suave al ras de DOME_RADIUS
+      // Domo + anillo base
       const domeGeo = new THREE.SphereGeometry(DOME_RADIUS, 36, 18, 0, Math.PI * 2, 0, Math.PI / 2);
       const domeMat = new THREE.LineBasicMaterial({ color: SEASONS[0].rib, transparent: true, opacity: 0.22 });
       scene.add(new THREE.LineSegments(new THREE.WireframeGeometry(domeGeo), domeMat));
@@ -360,36 +385,190 @@
         new THREE.RingGeometry(DOME_RADIUS - 0.25, DOME_RADIUS + 0.08, 128),
         new THREE.MeshBasicMaterial({ color: SEASONS[0].rib, transparent: true, opacity: 0.28, side: THREE.DoubleSide })
       );
-      domeBaseRing.rotation.x = -Math.PI / 2;
-      domeBaseRing.position.y = -0.35;
+      domeBaseRing.rotation.x = -Math.PI / 2; domeBaseRing.position.y = -0.35;
       scene.add(domeBaseRing);
+
+      // ============================================================
+      // FOLLAJE: ÁRBOLES ÚNICOS Y GRANDES (CON COLISIÓN), ARBUSTOS, FLORES
+      // ============================================================
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3d28, roughness: 0.96 });
+      const canopyMatA = new THREE.MeshStandardMaterial({ color: SEASONS[0].foliageA, roughness: 0.86 });
+      const canopyMatB = new THREE.MeshStandardMaterial({ color: SEASONS[0].foliageB, roughness: 0.84 });
+      const bushMat = new THREE.MeshStandardMaterial({ color: SEASONS[0].bush, roughness: 0.9 });
+
+      const TREE_SPECS = [
+        { x: -24, z: 14, scale: 1.35, style: "tiered" },
+        { x: 22, z: -16, scale: 1.45, style: "broad" },
+        { x: -28, z: -22, scale: 1.25, style: "pine" },
+        { x: 26, z: 18, scale: 1.38, style: "tiered" },
+        { x: 4, z: -27, scale: 1.5, style: "broad" },
+        { x: -6, z: 28, scale: 1.22, style: "pine" },
+        { x: 34, z: -2, scale: 1.32, style: "broad" },
+        { x: -35, z: 4, scale: 1.4, style: "tiered" },
+        { x: 14, z: 31, scale: 1.18, style: "pine" }
+      ];
+      const TREE_COLLIDERS = [];
+
+      function buildUniqueTree(spec) {
+        const g = new THREE.Group();
+        const y = getLandHeight(spec.x, spec.z);
+        g.position.set(spec.x, y, spec.z);
+        g.scale.setScalar(spec.scale);
+
+        const trunkH = spec.style === "pine" ? 5.2 : 4.6;
+        const trunkR = spec.style === "broad" ? 0.72 : 0.56;
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(trunkR * 0.72, trunkR, trunkH, 9), trunkMat);
+        trunk.position.y = trunkH * 0.5 - 0.25;
+        g.add(trunk);
+
+        if (spec.style === "tiered") {
+          const layers = [
+            [0, 5.1, 0, 3.3, canopyMatA],
+            [1.4, 6.7, 0.7, 2.5, canopyMatB],
+            [-1.3, 6.5, -0.6, 2.3, canopyMatA],
+            [0, 8.2, 0, 2.1, canopyMatB]
+          ];
+          for (const [cx, cy, cz, r, mat] of layers) {
+            const m = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), mat);
+            m.position.set(cx, cy, cz); m.scale.set(1.12, 0.78, 1.12); g.add(m);
+          }
+        } else if (spec.style === "broad") {
+          const puffs = [
+            [0, 5.6, 0, 4.1, canopyMatA],
+            [2.4, 5.2, 0.6, 2.7, canopyMatB],
+            [-2.3, 5.3, -0.5, 2.9, canopyMatB],
+            [0.3, 7.2, -0.8, 2.8, canopyMatA]
+          ];
+          for (const [cx, cy, cz, r, mat] of puffs) {
+            const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), mat);
+            m.position.set(cx, cy, cz); m.scale.set(1.25, 0.68, 1.2); g.add(m);
+          }
+        } else {
+          const cones = [
+            [0, 4.8, 0, 3.1, 4.2, canopyMatA],
+            [0, 7.2, 0, 2.4, 3.8, canopyMatB],
+            [0, 9.4, 0, 1.6, 3.1, canopyMatA]
+          ];
+          for (const [cx, cy, cz, r, h, mat] of cones) {
+            const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 9), mat);
+            m.position.set(cx, cy, cz); g.add(m);
+          }
+        }
+
+        scene.add(g);
+        TREE_COLLIDERS.push({ x: spec.x, z: spec.z, radius: trunkR * spec.scale + 0.95 });
+      }
+      TREE_SPECS.forEach(buildUniqueTree);
+
+      // Arbustos de distintos tamaños (sin colisión)
+      const bushGroup = new THREE.Group();
+      for (let i = 0; i < 42; i++) {
+        const ang = rng() * Math.PI * 2;
+        const rad = 5 + rng() * (DOME_RADIUS - 9);
+        const bx = Math.cos(ang) * rad, bz = Math.sin(ang) * rad;
+        if (distToWaterEdge(bx, bz) < 2.2) continue;
+        if (Math.hypot(bx - 8, bz - 15) < 3.5) continue;
+        if (TREE_COLLIDERS.some(t => Math.hypot(bx - t.x, bz - t.z) < t.radius + 1.8)) continue;
+
+        const size = 0.55 + rng() * 1.15;
+        const cluster = new THREE.Group();
+        cluster.position.set(bx, getLandHeight(bx, bz) - 0.12, bz);
+        const lobes = 2 + Math.floor(rng() * 2);
+        for (let l = 0; l < lobes; l++) {
+          const m = new THREE.Mesh(new THREE.DodecahedronGeometry(size * (l === 0 ? 1 : 0.68), 0), bushMat);
+          m.position.set((rng() - 0.5) * size * 1.1, size * (l === 0 ? 0.55 : 0.42), (rng() - 0.5) * size * 1.1);
+          m.scale.set(1.18, 0.78, 1.12);
+          cluster.add(m);
+        }
+        bushGroup.add(cluster);
+      }
+      scene.add(bushGroup);
+
+      // Flores (sin colisión)
+      const FLOWER_COUNT = 240;
+      const flowerGeo = new THREE.OctahedronGeometry(0.2, 0);
+      const flowerMat = new THREE.MeshStandardMaterial({ roughness: 0.65, metalness: 0.05 });
+      const flowerInst = new THREE.InstancedMesh(flowerGeo, flowerMat, FLOWER_COUNT);
+      const dummy = new THREE.Object3D();
+      const flowerPaletteIdx = new Uint8Array(FLOWER_COUNT);
+      let fPlaced = 0;
+      for (let attempt = 0; attempt < FLOWER_COUNT * 3 && fPlaced < FLOWER_COUNT; attempt++) {
+        const ang = rng() * Math.PI * 2;
+        const rad = 2.5 + rng() * (DOME_RADIUS - 6);
+        const fx = Math.cos(ang) * rad, fz = Math.sin(ang) * rad;
+        if (distToWaterEdge(fx, fz) < 1.2) continue;
+        dummy.position.set(fx, getLandHeight(fx, fz) + 0.14, fz);
+        const s = 0.75 + rng() * 0.9;
+        dummy.scale.set(s, s * 0.7, s);
+        dummy.rotation.set(0, rng() * Math.PI * 2, 0);
+        dummy.updateMatrix();
+        flowerInst.setMatrixAt(fPlaced, dummy.matrix);
+        flowerPaletteIdx[fPlaced] = Math.floor(rng() * 4);
+        fPlaced++;
+      }
+      flowerInst.count = fPlaced;
+      scene.add(flowerInst);
+
+      // Partículas de hojas con textura alrededor del domo
+      const LEAF_COUNT = 220;
+      const leafPositions = new Float32Array(LEAF_COUNT * 3);
+      const leafColors = new Float32Array(LEAF_COUNT * 3);
+      const leafMeta = [];
+      const tmpLeafCol = new THREE.Color(SEASONS[0].leafTint);
+
+      for (let i = 0; i < LEAF_COUNT; i++) {
+        const angle = rng() * Math.PI * 2;
+        const radius = 8 + rng() * (DOME_RADIUS - 6);
+        const y = 1.5 + rng() * 24;
+        leafPositions[i * 3] = Math.cos(angle) * radius;
+        leafPositions[i * 3 + 1] = y;
+        leafPositions[i * 3 + 2] = Math.sin(angle) * radius;
+        leafColors[i * 3] = tmpLeafCol.r;
+        leafColors[i * 3 + 1] = tmpLeafCol.g;
+        leafColors[i * 3 + 2] = tmpLeafCol.b;
+        leafMeta.push({
+          angle,
+          radius,
+          y,
+          orbitSpeed: 0.08 + rng() * 0.14,
+          fallSpeed: 0.65 + rng() * 0.85,
+          phase: rng() * Math.PI * 2
+        });
+      }
+      const leafGeo = new THREE.BufferGeometry();
+      leafGeo.setAttribute("position", new THREE.BufferAttribute(leafPositions, 3));
+      leafGeo.setAttribute("color", new THREE.BufferAttribute(leafColors, 3));
+      const leafMat = new THREE.PointsMaterial({
+        map: leafTex,
+        size: 1.45,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.88,
+        depthWrite: false,
+        alphaTest: 0.08
+      });
+      const leafPoints = new THREE.Points(leafGeo, leafMat);
+      scene.add(leafPoints);
 
       // Sol
       const sunGroup = new THREE.Group();
       const sunCoreMat = new THREE.MeshBasicMaterial({ color: 0xfffbeb, transparent: true, opacity: 1, fog: false });
       const sunCore = new THREE.Mesh(new THREE.SphereGeometry(5.2, 24, 24), sunCoreMat);
       const sunHaloMat = new THREE.SpriteMaterial({ map: sunHaloTex, color: 0xfde68a, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
-      const sunHalo = new THREE.Sprite(sunHaloMat);
-      sunHalo.scale.set(28, 28, 1);
+      const sunHalo = new THREE.Sprite(sunHaloMat); sunHalo.scale.set(28, 28, 1);
       const sunRingMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.35, side: THREE.DoubleSide, fog: false });
       const sunRing = new THREE.Mesh(new THREE.RingGeometry(6.6, 7.3, 40), sunRingMat);
-      sunGroup.add(sunCore, sunHalo, sunRing);
-      scene.add(sunGroup);
+      sunGroup.add(sunCore, sunHalo, sunRing); scene.add(sunGroup);
 
       // Luna
       const moonGroup = new THREE.Group();
-      const moonMat = new THREE.MeshStandardMaterial({
-        map: moonTex, color: 0xeef4ff, emissive: 0x93c5fd, emissiveIntensity: 0.45,
-        roughness: 0.88, metalness: 0.04, fog: false
-      });
+      const moonMat = new THREE.MeshStandardMaterial({ map: moonTex, color: 0xeef4ff, emissive: 0x93c5fd, emissiveIntensity: 0.45, roughness: 0.88, metalness: 0.04, fog: false });
       const moonMesh = new THREE.Mesh(new THREE.SphereGeometry(4.6, 28, 28), moonMat);
       const moonHaloMat = new THREE.SpriteMaterial({ map: glowTex, color: 0xdbeafe, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
-      const moonHalo = new THREE.Sprite(moonHaloMat);
-      moonHalo.scale.set(22, 22, 1);
-      moonGroup.add(moonMesh, moonHalo);
-      scene.add(moonGroup);
+      const moonHalo = new THREE.Sprite(moonHaloMat); moonHalo.scale.set(22, 22, 1);
+      moonGroup.add(moonMesh, moonHalo); scene.add(moonGroup);
 
-      // Nubes móviles
+      // Nubes
       const clouds = [];
       const cloudDefs = [
         { angle: 0.2, radius: 74, y: 24, scale: 1.15, speed: 0.016, puffs: [[0,0,0,3.4],[3.1,-0.3,0.4,2.6],[-3.0,-0.4,-0.3,2.5],[1.3,1.4,-0.2,2.4]] },
@@ -463,6 +642,7 @@
 
       const tmpSkyColor = new THREE.Color(), tmpDayColor = new THREE.Color(), tmpNightColor = new THREE.Color(), tmpSunsetColor = new THREE.Color();
       const tmpCloudCol = new THREE.Color(), tmpCloudDay = new THREE.Color(), tmpCloudNight = new THREE.Color(), tmpCloudSunset = new THREE.Color();
+      const tmpFlowerCol = new THREE.Color();
 
       function chime(freq = 523.25, dur = 0.65) {
         if (!soundOn) return;
@@ -491,15 +671,30 @@
         r.setProperty("--accent", s.accent); r.setProperty("--accent-2", s.accent2); r.setProperty("--panel", s.panel); r.setProperty("--border", s.border);
         waterMat.color.setHex(s.water); domeMat.color.setHex(s.rib); domeBaseRing.material.color.setHex(s.rib);
         moonHaloMat.color.setHex(s.moonGlow);
+        canopyMatA.color.setHex(s.foliageA); canopyMatB.color.setHex(s.foliageB); bushMat.color.setHex(s.bush);
         if (idx !== lastSeasonIdx) {
           lastSeasonIdx = idx;
           updateTerrainColors(s);
+          for (let i = 0; i < fPlaced; i++) {
+            tmpFlowerCol.setHex(s.flowers[flowerPaletteIdx[i]]);
+            flowerInst.setColorAt(i, tmpFlowerCol);
+          }
+          if (flowerInst.instanceColor) flowerInst.instanceColor.needsUpdate = true;
+
+          tmpLeafCol.setHex(s.leafTint);
+          const lCol = leafGeo.attributes.color;
+          for (let i = 0; i < LEAF_COUNT; i++) lCol.setXYZ(i, tmpLeafCol.r, tmpLeafCol.g, tmpLeafCol.b);
+          lCol.needsUpdate = true;
         }
       }
 
       function canWalkTo(x, z) {
         if (Math.hypot(x, z) > DOME_RADIUS - 2.6) return false;
-        return distToWaterEdge(x, z) >= 0.9;
+        if (distToWaterEdge(x, z) < 0.9) return false;
+        for (const t of TREE_COLLIDERS) {
+          if (Math.hypot(x - t.x, z - t.z) < t.radius + 0.45) return false;
+        }
+        return true;
       }
 
       function openStar(idx) {
@@ -583,16 +778,27 @@
         const season = SEASONS[seasonIdx];
         applySeasonTheme(season, seasonIdx);
 
-        // Olas suaves en la superficie del agua
+        // Olas suaves en el agua
         const wPos = waterGeo.attributes.position;
         const wt = worldTime * 1.9;
         for (let i = 0; i < wPos.count; i++) {
           const wx = wBaseCoords[i * 2], wz = wBaseCoords[i * 2 + 1];
           const amp = Math.min(1, wAlphas[i] / 0.86);
-          const wave = (Math.sin(wx * 0.42 + wt) * 0.055 + Math.cos(wz * 0.38 - wt * 0.85) * 0.045) * amp;
-          wPos.setY(i, wave);
+          wPos.setY(i, (Math.sin(wx * 0.42 + wt) * 0.055 + Math.cos(wz * 0.38 - wt * 0.85) * 0.045) * amp);
         }
         wPos.needsUpdate = true;
+
+        // Hojas con textura flotando alrededor del domo
+        const lPos = leafGeo.attributes.position;
+        for (let i = 0; i < LEAF_COUNT; i++) {
+          const m = leafMeta[i];
+          const ang = m.angle + worldTime * m.orbitSpeed;
+          let y = m.y - ((worldTime * m.fallSpeed) % 22);
+          if (y < 0.6) y += 22;
+          const sway = Math.sin(worldTime * 1.6 + m.phase) * 1.4;
+          lPos.setXYZ(i, Math.cos(ang) * (m.radius + sway), y, Math.sin(ang) * (m.radius + sway));
+        }
+        lPos.needsUpdate = true;
 
         const cPos = worldTime % CYCLE_DURATION;
         const cycleFrac = cPos / CYCLE_DURATION;
@@ -608,13 +814,9 @@
         const sunsetFactor = Math.max(0, 1 - Math.abs(sunElev) / 0.36) * smoothstep(-0.32, -0.02, sunElev);
         const nightFactor = 1 - dayFactor;
 
-        tmpNightColor.setHex(season.skyNight);
-        tmpDayColor.setHex(season.skyDay);
-        tmpSunsetColor.setHex(season.skySunset);
-
+        tmpNightColor.setHex(season.skyNight); tmpDayColor.setHex(season.skyDay); tmpSunsetColor.setHex(season.skySunset);
         tmpSkyColor.copy(tmpNightColor).lerp(tmpDayColor, dayFactor).lerp(tmpSunsetColor, sunsetFactor * 0.62);
-        scene.background.copy(tmpSkyColor);
-        scene.fog.color.copy(tmpSkyColor);
+        scene.background.copy(tmpSkyColor); scene.fog.color.copy(tmpSkyColor);
 
         sunLight.intensity = 0.24 + dayFactor * 1.25 + sunsetFactor * 0.35;
         sunLight.color.setHex(0xfff1d6).lerp(tmpSunsetColor, sunsetFactor * 0.45);
@@ -646,8 +848,7 @@
         }
 
         const phaseLabel = sunElev > 0.22 ? "Día" : (sunElev > -0.18 ? (Math.cos(sunAngle) > 0 ? "Amanecer" : "Atardecer") : "Noche");
-        seasonBadge.textContent = season.name;
-        phaseBadge.textContent = phaseLabel;
+        seasonBadge.textContent = season.name; phaseBadge.textContent = phaseLabel;
         timerBadge.textContent = formatMMSS(cPos < DAY_DURATION ? DAY_DURATION - cPos : CYCLE_DURATION - cPos);
 
         fov += (targetFov - fov) * 0.09; camera.fov = fov; camera.updateProjectionMatrix();
@@ -668,32 +869,16 @@
 
       function updateJoyFromClient(clientX, clientY) {
         const rect = joyWrap.getBoundingClientRect();
-        const dx = clientX - (rect.left + rect.width / 2);
-        const dy = clientY - (rect.top + rect.height / 2);
+        const dx = clientX - (rect.left + rect.width / 2), dy = clientY - (rect.top + rect.height / 2);
         const max = 34, d = Math.hypot(dx, dy);
-        const cx = d > max ? (dx / d) * max : dx;
-        const cy = d > max ? (dy / d) * max : dy;
+        const cx = d > max ? (dx / d) * max : dx, cy = d > max ? (dy / d) * max : dy;
         joyKnob.style.transform = `translate(${cx}px, ${cy}px)`;
         joyX = cx / max; joyY = -cy / max;
       }
-      joyWrap.addEventListener("pointerdown", e => {
-        e.stopPropagation();
-        joyActive = true; joyId = e.pointerId;
-        joyWrap.setPointerCapture?.(e.pointerId);
-        updateJoyFromClient(e.clientX, e.clientY);
-      });
-      joyWrap.addEventListener("pointermove", e => {
-        if (!joyActive || e.pointerId !== joyId) return;
-        e.stopPropagation();
-        updateJoyFromClient(e.clientX, e.clientY);
-      });
-      const releaseJoy = e => {
-        if (e && joyId !== null && e.pointerId !== joyId) return;
-        joyActive = false; joyId = null; joyX = 0; joyY = 0;
-        joyKnob.style.transform = "translate(0,0)";
-      };
-      joyWrap.addEventListener("pointerup", releaseJoy);
-      joyWrap.addEventListener("pointercancel", releaseJoy);
+      joyWrap.addEventListener("pointerdown", e => { e.stopPropagation(); joyActive = true; joyId = e.pointerId; joyWrap.setPointerCapture?.(e.pointerId); updateJoyFromClient(e.clientX, e.clientY); });
+      joyWrap.addEventListener("pointermove", e => { if (!joyActive || e.pointerId !== joyId) return; e.stopPropagation(); updateJoyFromClient(e.clientX, e.clientY); });
+      const releaseJoy = e => { if (e && joyId !== null && e.pointerId !== joyId) return; joyActive = false; joyId = null; joyX = 0; joyY = 0; joyKnob.style.transform = "translate(0,0)"; };
+      joyWrap.addEventListener("pointerup", releaseJoy); joyWrap.addEventListener("pointercancel", releaseJoy);
 
       window.addEventListener("keydown", e => { keys[e.code] = true; if (e.key) keys[e.key.toLowerCase()] = true; });
       window.addEventListener("keyup", e => { keys[e.code] = false; if (e.key) keys[e.key.toLowerCase()] = false; });
