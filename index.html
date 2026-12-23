@@ -322,7 +322,7 @@
           const next = (a + 1) % radialSegs;
           indices.push(0, 1 + next, 1 + a);
         }
-        for (let r = 1; r < ringSegs; r++) {
+        for (let r = 1; r <= ringSegs - 1; r++) {
           const ringStart = 1 + (r - 1) * radialSegs;
           const nextStart = 1 + r * radialSegs;
           for (let a = 0; a < radialSegs; a++) {
@@ -463,6 +463,111 @@
       let swingWing = null;
       const swingWorldAnchor = new THREE.Vector3();
 
+      // NPC Constelación 3D sentado a tu lado
+      let npcGroup = null;
+      let npcStarPoints = null;
+      let npcLineSegments = null;
+      let npcGlowSprites = [];
+      const npcNodes = [
+        [0.0, 0.96, 0.04],   // 0: coronilla
+        [-0.10, 0.85, 0.05], // 1: cabeza izq
+        [0.10, 0.85, 0.05],  // 2: cabeza der
+        [0.0, 0.76, 0.02],   // 3: cuello
+        [-0.22, 0.69, 0.0],  // 4: hombro izq
+        [0.22, 0.69, 0.0],   // 5: hombro der
+        [0.0, 0.67, 0.02],   // 6: pecho centro
+        [0.0, 0.44, 0.0],    // 7: cintura
+        [-0.13, 0.34, 0.0],  // 8: cadera izq
+        [0.13, 0.34, 0.0],   // 9: cadera der
+        [-0.31, 0.48, 0.14], // 10: codo izq
+        [-0.22, 0.36, 0.28], // 11: mano izq
+        [0.31, 0.48, 0.14],  // 12: codo der
+        [0.22, 0.36, 0.28],  // 13: mano der
+        [-0.15, 0.24, 0.35], // 14: rodilla izq
+        [0.15, 0.24, 0.35],  // 15: rodilla der
+        [-0.15, -0.02, 0.34],// 16: tobillo izq
+        [0.15, -0.02, 0.34]  // 17: tobillo der
+      ];
+      const npcEdges = [
+        [0,1],[0,2],[1,2],[1,3],[2,3],
+        [3,4],[3,5],[3,6],[4,6],[5,6],
+        [4,7],[5,7],[6,7],[7,8],[7,9],[8,9],
+        [4,10],[10,11],[5,12],[12,13],
+        [8,14],[14,16],[9,15],[15,17]
+      ];
+      const npcScatterOffsets = npcNodes.map((_, i) => {
+        const a = i * 2.39996;
+        const r = 0.65 + (i % 4) * 0.28;
+        return new THREE.Vector3(Math.cos(a) * r, (Math.sin(a * 1.7) * 0.75) + 0.35, Math.sin(a) * r);
+      });
+      let npcAnimProgress = 0; // 0 = oculto, 1 = constelación completa
+      let npcAnimDir = 0;      // 1 = apareciendo, -1 = desapareciendo, 0 = quieto
+
+      function buildConstellationNpc(seatY) {
+        npcGroup = new THREE.Group();
+        npcGroup.position.set(0.44, seatY + 0.06, 0.02);
+        npcGroup.visible = false;
+
+        const nodeCount = npcNodes.length;
+        const posArr = new Float32Array(nodeCount * 3);
+        for (let i = 0; i < nodeCount; i++) {
+          posArr[i * 3] = npcNodes[i][0];
+          posArr[i * 3 + 1] = npcNodes[i][1];
+          posArr[i * 3 + 2] = npcNodes[i][2];
+        }
+        const ptsGeo = new THREE.BufferGeometry();
+        ptsGeo.setAttribute("position", new THREE.BufferAttribute(posArr, 3));
+        const ptsMat = new THREE.PointsMaterial({
+          map: glowTex,
+          color: 0xffffff,
+          size: 0.24,
+          transparent: true,
+          opacity: 0,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending
+        });
+        npcStarPoints = new THREE.Points(ptsGeo, ptsMat);
+        npcGroup.add(npcStarPoints);
+
+        // Halos individuales para que las estrellas resplandezcan con fuerza
+        npcGlowSprites = npcNodes.map(([x, y, z], i) => {
+          const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+            map: glowTex,
+            color: i < 3 ? 0xfff5f9 : 0xffffff,
+            transparent: true,
+            opacity: 0,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          }));
+          sp.position.set(x, y, z);
+          const s = i === 0 || i === 6 ? 0.34 : 0.24;
+          sp.scale.set(s, s, 1);
+          npcGroup.add(sp);
+          return sp;
+        });
+
+        const linePosArr = new Float32Array(npcEdges.length * 2 * 3);
+        for (let e = 0; e < npcEdges.length; e++) {
+          const [a, b] = npcEdges[e];
+          const pa = npcNodes[a], pb = npcNodes[b];
+          linePosArr[e * 6 + 0] = pa[0]; linePosArr[e * 6 + 1] = pa[1]; linePosArr[e * 6 + 2] = pa[2];
+          linePosArr[e * 6 + 3] = pb[0]; linePosArr[e * 6 + 4] = pb[1]; linePosArr[e * 6 + 5] = pb[2];
+        }
+        const lineGeo = new THREE.BufferGeometry();
+        lineGeo.setAttribute("position", new THREE.BufferAttribute(linePosArr, 3));
+        const lineMat = new THREE.LineBasicMaterial({
+          color: 0xfde8f3,
+          transparent: true,
+          opacity: 0,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+        npcLineSegments = new THREE.LineSegments(lineGeo, lineMat);
+        npcGroup.add(npcLineSegments);
+
+        return npcGroup;
+      }
+
       function buildUniqueTree(spec) {
         const g = new THREE.Group();
         const y = getLandHeight(spec.x, spec.z);
@@ -486,7 +591,6 @@
           for (const [cx, cy, cz, r, h, mat] of cones) { const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 9), mat); m.position.set(cx, cy, cz); g.add(m); }
         }
 
-        // Columpio: sin mover ubicación; solo alargamos la rama con hojas y anclamos cuerdas de rama a banca
         if (spec.hasSwing) {
           swingWing = new THREE.Group();
           swingWing.position.set(-0.28, 2.35, -0.35);
@@ -499,7 +603,6 @@
           branch.position.set(branchLen * 0.5 - 0.18, 0.08, 0);
           swingWing.add(branch);
 
-          // Hojas encima de la rama extendida
           const branchLeaves = [
             [0.7, 0.34, 0.05, 0.62, canopyMatA],
             [1.45, 0.38, -0.06, 0.72, canopyMatB],
@@ -534,6 +637,8 @@
           benchBack.position.set(0, -ropeLen + 0.26, -0.27);
           benchBack.rotation.x = -0.14;
           swingPivot.add(benchBack);
+
+          swingPivot.add(buildConstellationNpc(-ropeLen));
 
           swingWing.add(swingPivot);
           g.add(swingWing);
@@ -749,15 +854,71 @@
 
       function enterSwing() {
         seatedOnSwing = true; swingReturnTime = 0; swingSitBtn.style.display = "none"; swingLeaveBtn.style.display = "inline-flex";
+        npcAnimDir = 1;
+        if (npcGroup) npcGroup.visible = true;
         if (swingWing) {
           const forwardDir = new THREE.Vector3(0, 0, 1).applyQuaternion(swingWing.getWorldQuaternion(new THREE.Quaternion()));
           targetYaw = Math.atan2(forwardDir.x, forwardDir.z);
         }
         chime(587.33, 0.5);
+        chime(783.99, 0.85);
       }
       function leaveSwing() {
         seatedOnSwing = false; swingReturnTime = 0; swingSitBtn.style.display = "inline-flex"; swingLeaveBtn.style.display = "none";
-        px = ISLAND_CENTER.x + 2.8; pz = ISLAND_CENTER.z - 1.2; chime(440, 0.35);
+        npcAnimDir = -1;
+        px = ISLAND_CENTER.x + 2.8; pz = ISLAND_CENTER.z - 1.2;
+        chime(523.25, 0.35);
+        chime(392.0, 0.55);
+      }
+
+      function updateConstellationNpc(dt) {
+        if (!npcGroup || !npcStarPoints || !npcLineSegments) return;
+        if (npcAnimDir !== 0) {
+          const speed = npcAnimDir === 1 ? 0.95 : 1.15;
+          npcAnimProgress += npcAnimDir * speed * dt;
+          if (npcAnimProgress >= 1) { npcAnimProgress = 1; npcAnimDir = 0; }
+          else if (npcAnimProgress <= 0) { npcAnimProgress = 0; npcAnimDir = 0; npcGroup.visible = false; }
+        }
+        if (!npcGroup.visible) return;
+
+        const t = npcAnimProgress;
+        const ease = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        const lineT = Math.max(0, Math.min(1, (t - 0.25) / 0.75));
+        const breathe = Math.sin(worldTime * 2.2) * 0.018;
+
+        const pAttr = npcStarPoints.geometry.attributes.position;
+        for (let i = 0; i < npcNodes.length; i++) {
+          const [bx, by, bz] = npcNodes[i];
+          const sc = npcScatterOffsets[i];
+          const spread = (1 - ease);
+          const nx = bx + sc.x * spread;
+          const ny = by + sc.y * spread + (i >= 3 ? breathe : breathe * 0.7);
+          const nz = bz + sc.z * spread;
+          pAttr.setXYZ(i, nx, ny, nz);
+
+          const sp = npcGlowSprites[i];
+          if (sp) {
+            sp.position.set(nx, ny, nz);
+            const pulse = 0.85 + 0.22 * Math.sin(worldTime * 3.2 + i * 0.8);
+            const baseScale = i === 0 || i === 6 ? 0.34 : 0.24;
+            sp.scale.setScalar(baseScale * pulse * (0.45 + 0.55 * t));
+            sp.material.opacity = t * (0.65 + 0.25 * Math.sin(worldTime * 2.8 + i));
+          }
+        }
+        pAttr.needsUpdate = true;
+        npcStarPoints.material.opacity = Math.min(1, t * 1.25);
+
+        const lAttr = npcLineSegments.geometry.attributes.position;
+        for (let e = 0; e < npcEdges.length; e++) {
+          const [a, b] = npcEdges[e];
+          const ax = pAttr.getX(a), ay = pAttr.getY(a), az = pAttr.getZ(a);
+          const bx = pAttr.getX(b), by = pAttr.getY(b), bz = pAttr.getZ(b);
+          const edgeProg = Math.max(0, Math.min(1, lineT * 1.35 - (e / npcEdges.length) * 0.35));
+          lAttr.setXYZ(e * 2 + 0, ax, ay, az);
+          lAttr.setXYZ(e * 2 + 1, ax + (bx - ax) * edgeProg, ay + (by - ay) * edgeProg, az + (bz - az) * edgeProg);
+        }
+        lAttr.needsUpdate = true;
+        npcLineSegments.material.opacity = lineT * 0.78;
       }
 
       function openStar(idx) {
@@ -840,6 +1001,8 @@
           swingPivot.getWorldPosition(swingWorldAnchor);
         }
 
+        updateConstellationNpc(dt);
+
         const nearSwing = started && !seatedOnSwing && Math.hypot(px - swingWorldAnchor.x, pz - swingWorldAnchor.z) < 6.2;
         swingPrompt.classList.toggle("show", nearSwing || seatedOnSwing);
 
@@ -914,7 +1077,7 @@
 
         let camX = px, camY = (isOnBridgeDeck(px, pz) ? getBridgeHeight(px) : getLandHeight(px, pz)) + 1.82, camZ = pz;
         if (seatedOnSwing && swingPivot) {
-          const seatWorld = new THREE.Vector3(0, -1.55, 0.1);
+          const seatWorld = new THREE.Vector3(-0.18, -1.55, 0.1);
           swingPivot.localToWorld(seatWorld);
           camX = seatWorld.x; camY = seatWorld.y + 0.95; camZ = seatWorld.z;
         }
