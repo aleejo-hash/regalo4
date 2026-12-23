@@ -8,8 +8,8 @@
     :root {
       --accent: #fb7185;
       --accent-2: #fde68a;
-      --panel: rgba(16, 11, 28, 0.72);
-      --border: rgba(255, 228, 238, 0.26);
+      --panel: rgba(16, 11, 28, 0.76);
+      --border: rgba(255, 228, 238, 0.28);
     }
 
     * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
@@ -94,7 +94,6 @@
       padding: 7px 16px;
       font-size: 0.78rem;
       font-weight: 700;
-      letter-spacing: 0.04em;
       pointer-events: none;
     }
     .meteor-alert.show { display: block; }
@@ -102,11 +101,11 @@
     .meteor-banner {
       position: fixed;
       left: 50%;
-      bottom: calc(env(safe-area-inset-bottom, 0px) + 86px);
+      bottom: calc(env(safe-area-inset-bottom, 0px) + 92px);
       transform: translateX(-50%);
       z-index: 8;
       display: none;
-      max-width: 420px;
+      max-width: 440px;
       width: calc(100% - 28px);
       background: var(--panel);
       backdrop-filter: blur(14px);
@@ -218,7 +217,7 @@
     <button id="soundBtn" type="button">🔊</button>
   </div>
 
-  <div class="meteor-alert" id="meteorAlert">✦ algo va a cruzar el cielo...</div>
+  <div class="meteor-alert" id="meteorAlert">✦ algo va a cruzar la noche...</div>
   <div class="meteor-banner" id="meteorBanner"></div>
 
   <div class="joy-wrap" id="joyWrap">
@@ -238,6 +237,7 @@
     </div>
 
     <div class="star-bar" id="starBar">
+      <button id="followMeteorBtn" type="button" style="display:none">☄ Zoom fugaz</button>
       <button id="viewStarBtn" class="primary" type="button">✦ Ver estrella</button>
     </div>
   </div>
@@ -260,6 +260,7 @@
       const joyWrap = document.getElementById("joyWrap");
       const joyKnob = document.getElementById("joyKnob");
       const starBar = document.getElementById("starBar");
+      const followMeteorBtn = document.getElementById("followMeteorBtn");
       const viewStarBtn = document.getElementById("viewStarBtn");
       const starCard = document.getElementById("starCard");
       const starTag = document.getElementById("starTag");
@@ -280,52 +281,52 @@
       const SEASONS = [
         {
           name: "Primavera",
-          accent: "#f472b6",
-          accent2: "#fbcfe8",
-          panel: "rgba(33, 14, 29, 0.72)",
-          border: "rgba(249, 168, 212, 0.35)",
-          rib: "rgba(255, 212, 232, 0.38)",
-          floorLine: "rgba(244, 182, 206, 0.24)",
-          foliage: ["#f472b6", "#86efac", "#fda4af"],
-          skyNightTop: "#0b0617", skyNightBot: "#2c1435",
+          accent: "#f472b6", accent2: "#fbcfe8",
+          panel: "rgba(33, 14, 29, 0.78)", border: "rgba(249, 168, 212, 0.38)",
+          rib: "rgba(255, 212, 232, 0.34)",
+          grassNight: "#162a22", grassDay: "#4d8c57",
+          pathNight: "#4c4149", pathDay: "#cbb8a6",
+          waterNight: "#163b4c", waterDay: "#4ea8de",
+          canopy: ["#f472b6", "#fb7185", "#86efac", "#fbcfe8"],
+          skyNightTop: "#090616", skyNightBot: "#2a1333",
           skyDayTop: "#5288ba", skyDayBot: "#f6c1d3",
           hasParticles: false
         },
         {
           name: "Verano",
-          accent: "#38bdf8",
-          accent2: "#fde68a",
-          panel: "rgba(10, 26, 38, 0.74)",
-          border: "rgba(125, 211, 252, 0.35)",
-          rib: "rgba(186, 230, 253, 0.35)",
-          floorLine: "rgba(134, 239, 172, 0.25)",
-          foliage: ["#22c55e", "#4ade80", "#16a34a"],
+          accent: "#38bdf8", accent2: "#fde68a",
+          panel: "rgba(10, 26, 38, 0.78)", border: "rgba(125, 211, 252, 0.38)",
+          rib: "rgba(186, 230, 253, 0.32)",
+          grassNight: "#112b20", grassDay: "#3a7d44",
+          pathNight: "#4f4739", pathDay: "#d6c39e",
+          waterNight: "#114b5f", waterDay: "#2ec4b6",
+          canopy: ["#15803d", "#22c55e", "#4ade80", "#166534"],
           skyNightTop: "#050b1a", skyNightBot: "#14304c",
           skyDayTop: "#2b79c7", skyDayBot: "#fef08a",
           hasParticles: false
         },
         {
           name: "Otoño",
-          accent: "#fb923c",
-          accent2: "#fde68a",
-          panel: "rgba(36, 17, 11, 0.76)",
-          border: "rgba(253, 186, 116, 0.36)",
-          rib: "rgba(254, 215, 170, 0.36)",
-          floorLine: "rgba(251, 146, 60, 0.26)",
-          foliage: ["#ea580c", "#f59e0b", "#dc2626"],
-          skyNightTop: "#130712", skyNightBot: "#3d1a1a",
+          accent: "#fb923c", accent2: "#fde68a",
+          panel: "rgba(36, 17, 11, 0.8)", border: "rgba(253, 186, 116, 0.38)",
+          rib: "rgba(254, 215, 170, 0.34)",
+          grassNight: "#271812", grassDay: "#7a532d",
+          pathNight: "#543b2c", pathDay: "#b88d68",
+          waterNight: "#25313d", waterDay: "#5c7a89",
+          canopy: ["#ea580c", "#d97706", "#b91c1c", "#f59e0b"],
+          skyNightTop: "#120712", skyNightBot: "#3d1a1a",
           skyDayTop: "#5d6a96", skyDayBot: "#f4a261",
           hasParticles: true
         },
         {
           name: "Invierno",
-          accent: "#93c5fd",
-          accent2: "#e0f2fe",
-          panel: "rgba(11, 20, 38, 0.76)",
-          border: "rgba(186, 230, 253, 0.36)",
-          rib: "rgba(224, 242, 254, 0.42)",
-          floorLine: "rgba(224, 242, 254, 0.28)",
-          foliage: ["#cbd5e1", "#e2f1ff", "#94a3b8"],
+          accent: "#93c5fd", accent2: "#e0f2fe",
+          panel: "rgba(11, 20, 38, 0.8)", border: "rgba(186, 230, 253, 0.38)",
+          rib: "rgba(224, 242, 254, 0.4)",
+          grassNight: "#1e2c3d", grassDay: "#c8d9e6",
+          pathNight: "#3c4b5c", pathDay: "#9fb3c8",
+          waterNight: "#19384d", waterDay: "#74a8c9",
+          canopy: ["#cbd5e1", "#e2e8f0", "#94a3b8", "#f1f5f9"],
           skyNightTop: "#040814", skyNightBot: "#1a2b4c",
           skyDayTop: "#678bb3", skyDayBot: "#e0f2fe",
           hasParticles: false
@@ -356,61 +357,75 @@
         "Directo a tu bandeja de recuerdos bonitos."
       ];
 
-      const bgStars = Array.from({ length: 340 }, (_, i) => ({
+      const bgStars = Array.from({ length: 360 }, (_, i) => ({
         yaw: (Math.random() * 2 - 1) * Math.PI,
-        pitch: 0.08 + Math.pow(Math.random(), 0.7) * (Math.PI * 0.46),
+        pitch: 0.06 + Math.pow(Math.random(), 0.7) * (Math.PI * 0.46),
         size: 0.8 + (i % 4) * 0.5,
         tw: Math.random() * Math.PI * 2,
         spd: 0.02 + Math.random() * 0.04,
         col: i % 5 === 0 ? "#fde68a" : (i % 8 === 0 ? "#bae6fd" : "#ffffff")
       }));
 
-      // Árboles y arbustos del parque dentro de la cúpula
-      const parkProps = Array.from({ length: 26 }, (_, i) => {
-        const ang = (i / 26) * Math.PI * 2 + (i % 3) * 0.08;
-        const dist = 5.5 + (i % 4) * 1.9;
+      // Árboles detallados con clusters de copa y raíces
+      const trees = Array.from({ length: 18 }, (_, i) => {
+        const ang = (i / 18) * Math.PI * 2 + (i % 2) * 0.14;
+        const dist = 7.4 + (i % 3) * 2.1;
+        const x = Math.cos(ang) * dist;
+        const z = Math.sin(ang) * dist;
+        // Evitar poner árboles encima del río central o estanques
+        const nearRiver = Math.abs(x - Math.sin(z * 0.35) * 2.4) < 2.2;
         return {
-          x: Math.cos(ang) * dist,
-          z: Math.sin(ang) * dist,
-          h: 1.5 + (i % 5) * 0.45,
-          r: 0.75 + (i % 3) * 0.35,
-          tone: i % 3,
-          isTree: i % 2 === 0
+          x: nearRiver ? x + 2.6 : x,
+          z,
+          h: 2.3 + (i % 4) * 0.55,
+          trunkW: 0.22 + (i % 3) * 0.05,
+          clusters: [
+            { dx: 0, dy: 0.35, dz: 0, r: 1.25, c: 0 },
+            { dx: -0.7, dy: 0.0, dz: 0.35, r: 0.92, c: 1 },
+            { dx: 0.72, dy: 0.05, dz: -0.25, r: 0.95, c: 2 },
+            { dx: 0.1, dy: 0.95, dz: 0.1, r: 0.82, c: 3 }
+          ]
         };
       });
 
-      // Hojas ambientales 3D (solo visibles en Otoño)
+      // Piedras del sendero
+      const pathStones = Array.from({ length: 24 }, (_, i) => {
+        const t = (i / 23) * 2 - 1;
+        const z = t * 11.2;
+        const x = -Math.sin(z * 0.28) * 3.8;
+        return { x, z, r: 0.35 + (i % 3) * 0.12 };
+      });
+
+      // Hojas ambientales 3D (solo en Otoño)
       const autumnLeaves = Array.from({ length: 42 }, (_, i) => ({
         x: (Math.random() - 0.5) * 20,
-        y: 1 + Math.random() * 9,
+        y: 1.2 + Math.random() * 8.5,
         z: (Math.random() - 0.5) * 20,
-        vy: 0.012 + Math.random() * 0.015,
+        vy: 0.011 + Math.random() * 0.014,
         phase: Math.random() * Math.PI * 2,
-        tone: i % 3
+        c: i % 4
       }));
 
       let W = 0, H = 0, dpr = 1;
       let started = false, worldTime = 60, animT = 0;
-      let px = 0, pz = 0; // Posición del jugador dentro de la cúpula
-      let yaw = 0, pitch = 0.42, targetYaw = 0, targetPitch = 0.42;
+      let px = 0, pz = 0;
+      let yaw = 0, pitch = 0.24, targetYaw = 0, targetPitch = 0.24;
       let zoom = 1, targetZoom = 1;
       let inspecting = false, selectedStar = 0;
+      let followMeteor = false;
 
-      // Joystick y teclado
       let joyActive = false, joyId = null, joyX = 0, joyY = 0;
       const keys = {};
-
-      // Cámara drag
       let dragging = false, lastX = 0, lastY = 0, moved = false;
 
-      // Estado de estrella fugaz (con cooldown invisible y aviso previo)
-      let meteorCooldown = 14;
+      // Eventos de estrella fugaz: solo de noche, muy raros y sin reloj fijo
+      let meteorCooldown = 38 + Math.random() * 32;
       let meteorState = "idle"; // idle | warning | active
       let meteorTimer = 0;
       let meteorObj = null;
       let meteorMsgIdx = 0;
+      const meteorSparks = [];
 
-      // Audio
       let audioCtx = null, soundOn = true;
       function chime(freq = 523.25, dur = 0.65) {
         if (!soundOn) return;
@@ -451,10 +466,8 @@
 
       function applySeasonTheme(s) {
         const r = document.documentElement.style;
-        r.setProperty("--accent", s.accent);
-        r.setProperty("--accent-2", s.accent2);
-        r.setProperty("--panel", s.panel);
-        r.setProperty("--border", s.border);
+        r.setProperty("--accent", s.accent); r.setProperty("--accent-2", s.accent2);
+        r.setProperty("--panel", s.panel); r.setProperty("--border", s.border);
       }
 
       function projectWorld(wx, wy, wz) {
@@ -465,7 +478,7 @@
         const z1 = dx * sy + dz * cy;
         const y2 = dy * cp - z1 * sp;
         const z2 = dy * sp + z1 * cp;
-        if (z2 <= 0.25) return null;
+        if (z2 <= 0.2) return null;
         const fov = Math.min(W, H) * 0.72 * zoom;
         return { x: W * 0.5 + (x1 / z2) * fov, y: H * 0.5 - (y2 / z2) * fov, z: z2 };
       }
@@ -480,6 +493,7 @@
       }
 
       function openStar(idx) {
+        followMeteor = false;
         selectedStar = (idx + SPECIAL_STARS.length) % SPECIAL_STARS.length;
         const s = SPECIAL_STARS[selectedStar];
         inspecting = true;
@@ -491,89 +505,174 @@
       }
 
       function closeStar() {
-        inspecting = false; targetZoom = 1.0;
+        inspecting = false;
+        if (!followMeteor) targetZoom = 1.0;
         starCard.classList.remove("show");
         if (started) starBar.classList.add("show");
       }
 
       function triggerMeteorEvent() {
-        // Cierra cualquier menú/tarjeta abierta antes de que aparezca
         closeStar();
+        followMeteor = false;
         meteorState = "warning";
-        meteorTimer = 2.4; // aviso previo corto
+        meteorTimer = 2.4;
         meteorAlert.classList.add("show");
       }
 
       function startMeteorFlight() {
         meteorAlert.classList.remove("show");
         meteorState = "active";
-        meteorTimer = 3.8; // velocidad moderada para leer y apreciar
+        meteorTimer = 5.4;
         const msg = METEOR_EVENTS[meteorMsgIdx % METEOR_EVENTS.length];
         meteorMsgIdx++;
         meteorBanner.textContent = `✦ ${msg}`;
         meteorBanner.classList.add("show");
         meteorObj = {
-          yaw: yaw - 0.55,
-          pitch: 0.78,
-          vyaw: 0.29,
-          vpitch: -0.11
+          yaw: wrapAngle(yaw - 0.65),
+          pitch: 0.76,
+          vyaw: 0.22,
+          vpitch: -0.075
         };
+        followMeteorBtn.style.display = "inline-flex";
         chime(880, 1.1);
       }
 
-      function drawFloorGrid(season) {
-        ctx.save();
-        ctx.strokeStyle = season.floorLine;
-        ctx.lineWidth = 1.15;
+      // Suelo sólido del parque conectado exactamente al borde de la cúpula
+      function drawParkGround(season, dayFactor) {
+        const grass = lerpColor(season.grassNight, season.grassDay, dayFactor);
+        const path = lerpColor(season.pathNight, season.pathDay, dayFactor);
+        const water = lerpColor(season.waterNight, season.waterDay, dayFactor);
 
-        // Anillos sólidos del piso de la cúpula
-        const radii = [3.5, 7, 10.5, DOME_RADIUS];
-        radii.forEach((rad, idx) => {
-          ctx.lineWidth = idx === radii.length - 1 ? 2.2 : 1.1;
-          ctx.beginPath();
-          let open = false;
-          for (let i = 0; i <= 48; i++) {
-            const a = (i / 48) * Math.PI * 2;
-            const p = projectWorld(Math.cos(a) * rad, 0, Math.sin(a) * rad);
-            if (!p) { open = false; continue; }
-            if (!open) { ctx.moveTo(p.x, p.y); open = true; } else ctx.lineTo(p.x, p.y);
-          }
-          ctx.stroke();
-        });
-
-        // Líneas radiales del piso
-        for (let i = 0; i < 16; i++) {
-          const a = (i / 16) * Math.PI * 2;
-          const p0 = projectWorld(0, 0, 0);
-          const p1 = projectWorld(Math.cos(a) * DOME_RADIUS, 0, Math.sin(a) * DOME_RADIUS);
-          if (p0 && p1) {
-            ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
-          }
+        // Disco sólido del parque hasta DOME_RADIUS
+        const segs = 48;
+        const ringPts = [];
+        for (let i = 0; i <= segs; i++) {
+          const a = (i / segs) * Math.PI * 2;
+          ringPts.push(projectWorld(Math.cos(a) * DOME_RADIUS, 0, Math.sin(a) * DOME_RADIUS));
         }
+
+        // Relleno base del suelo si el horizonte está en pantalla
+        const center = projectWorld(0, 0, 0);
+        ctx.save();
+        ctx.beginPath();
+        let hasPts = false;
+        for (const p of ringPts) {
+          if (!p) continue;
+          if (!hasPts) { ctx.moveTo(p.x, p.y); hasPts = true; } else ctx.lineTo(p.x, p.y);
+        }
+        if (hasPts) {
+          if (center) ctx.lineTo(center.x, center.y);
+          ctx.closePath();
+          ctx.fillStyle = grass;
+          ctx.fill();
+        }
+
+        // Río curvo que conecta dos estanques
+        const riverSegs = 22;
+        const leftEdge = [], rightEdge = [];
+        for (let i = 0; i <= riverSegs; i++) {
+          const z = -12.5 + (i / riverSegs) * 25;
+          const cx = Math.sin(z * 0.28) * 2.4;
+          const halfW = 1.05 + Math.sin(i * 0.6) * 0.22;
+          const pl = projectWorld(cx - halfW, 0.01, z);
+          const pr = projectWorld(cx + halfW, 0.01, z);
+          if (pl && pr) { leftEdge.push(pl); rightEdge.push(pr); }
+        }
+        if (leftEdge.length > 2) {
+          ctx.beginPath();
+          leftEdge.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+          for (let i = rightEdge.length - 1; i >= 0; i--) ctx.lineTo(rightEdge[i].x, rightEdge[i].y);
+          ctx.closePath();
+          ctx.fillStyle = water;
+          ctx.fill();
+        }
+
+        // Dos estanques conectados al río
+        const ponds = [{ x: -4.8, z: -3.2, r: 2.3 }, { x: 5.2, z: 3.6, r: 2.1 }];
+        for (const pond of ponds) {
+          ctx.beginPath();
+          for (let i = 0; i <= 24; i++) {
+            const a = (i / 24) * Math.PI * 2;
+            const p = projectWorld(pond.x + Math.cos(a) * pond.r, 0.015, pond.z + Math.sin(a) * pond.r);
+            if (!p) continue;
+            i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y);
+          }
+          ctx.closePath();
+          ctx.fillStyle = water;
+          ctx.fill();
+        }
+
+        // Puente de madera sobre el río
+        const b1 = projectWorld(-1.6, 0.14, 0.2), b2 = projectWorld(1.6, 0.14, 0.2);
+        const b3 = projectWorld(1.6, 0.14, 1.5), b4 = projectWorld(-1.6, 0.14, 1.5);
+        if (b1 && b2 && b3 && b4) {
+          ctx.beginPath(); ctx.moveTo(b1.x,b1.y); ctx.lineTo(b2.x,b2.y); ctx.lineTo(b3.x,b3.y); ctx.lineTo(b4.x,b4.y); ctx.closePath();
+          ctx.fillStyle = "#7c4d2b"; ctx.fill();
+        }
+
+        // Piedras del sendero
+        for (const st of pathStones) {
+          const p = projectWorld(st.x, 0.03, st.z);
+          if (!p) continue;
+          const rad = Math.max(2, (st.r * 38) / Math.max(1.5, p.z));
+          ctx.fillStyle = path;
+          ctx.beginPath(); ctx.ellipse(p.x, p.y, rad * 1.25, rad * 0.72, 0, 0, Math.PI * 2); ctx.fill();
+        }
+
+        // Borde sólido de contención conectado a las costillas de la cúpula
+        ctx.strokeStyle = season.rib;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        let open = false;
+        for (const p of ringPts) {
+          if (!p) { open = false; continue; }
+          if (!open) { ctx.moveTo(p.x, p.y); open = true; } else ctx.lineTo(p.x, p.y);
+        }
+        ctx.stroke();
         ctx.restore();
       }
 
-      function drawParkProps(season) {
-        const ordered = parkProps
-          .map(pr => ({ pr, d: Math.hypot(pr.x - px, pr.z - pz) }))
+      // Árboles con tronco, raíces y clusters de copa (sin círculos planos sueltos)
+      function drawTrees(season) {
+        const ordered = trees
+          .map(t => ({ t, d: Math.hypot(t.x - px, t.z - pz) }))
           .sort((a, b) => b.d - a.d);
 
-        for (const { pr } of ordered) {
-          const base = projectWorld(pr.x, 0, pr.z);
-          const top = projectWorld(pr.x, pr.h, pr.z);
+        for (const { t } of ordered) {
+          const base = projectWorld(t.x, 0, t.z);
+          const top = projectWorld(t.x, t.h, t.z);
           if (!base || !top) continue;
-          const scale = Math.min(2.2, 10 / Math.max(2, base.z));
+          const k = Math.min(2.4, 11 / Math.max(2, base.z));
 
-          if (pr.isTree) {
-            ctx.strokeStyle = "#5c3a28";
-            ctx.lineWidth = Math.max(2, 5 * scale);
-            ctx.beginPath(); ctx.moveTo(base.x, base.y); ctx.lineTo(top.x, top.y); ctx.stroke();
+          // Tronco
+          ctx.strokeStyle = "#4e3120";
+          ctx.lineWidth = Math.max(3, t.trunkW * 38 * k);
+          ctx.lineCap = "round";
+          ctx.beginPath(); ctx.moveTo(base.x, base.y); ctx.lineTo(top.x, top.y); ctx.stroke();
+
+          // Ramas cortas
+          const bL = projectWorld(t.x - 0.45, t.h * 0.78, t.z + 0.15);
+          const bR = projectWorld(t.x + 0.48, t.h * 0.82, t.z - 0.12);
+          ctx.lineWidth = Math.max(2, t.trunkW * 20 * k);
+          if (bL) { ctx.beginPath(); ctx.moveTo(top.x, top.y + 8 * k); ctx.lineTo(bL.x, bL.y); ctx.stroke(); }
+          if (bR) { ctx.beginPath(); ctx.moveTo(top.x, top.y + 8 * k); ctx.lineTo(bR.x, bR.y); ctx.stroke(); }
+
+          // Clusters de copa con sombreado
+          const clusters = t.clusters
+            .map(cl => ({ cl, p: projectWorld(t.x + cl.dx, t.h + cl.dy, t.z + cl.dz) }))
+            .filter(item => item.p)
+            .sort((a, b) => b.p.z - a.p.z);
+
+          for (const { cl, p } of clusters) {
+            const rad = Math.max(5, cl.r * 24 * k);
+            const col = season.canopy[cl.c % season.canopy.length];
+            const g = ctx.createRadialGradient(p.x - rad * 0.3, p.y - rad * 0.35, rad * 0.1, p.x, p.y, rad);
+            g.addColorStop(0, "#ffffff44");
+            g.addColorStop(0.28, col);
+            g.addColorStop(1, "#090b1088");
+            ctx.fillStyle = g;
+            ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0, Math.PI * 2); ctx.fill();
           }
-
-          ctx.fillStyle = season.foliage[pr.tone];
-          ctx.beginPath();
-          ctx.arc(top.x, top.y, Math.max(5, pr.r * 22 * scale), 0, Math.PI * 2);
-          ctx.fill();
         }
       }
 
@@ -592,7 +691,7 @@
           }
           ctx.stroke();
         }
-        for (const lat of [0.05, 0.35, 0.72, 1.08]) {
+        for (const lat of [0.0, 0.34, 0.72, 1.08]) {
           let open = false;
           ctx.beginPath();
           for (let s = 0; s <= 40; s++) {
@@ -628,27 +727,50 @@
         ctx.restore();
       }
 
-      function drawShootingStar() {
-        if (meteorState !== "active" || !meteorObj) return;
+      // Estrella fugaz con estela multicapa, chispas y seguimiento opcional
+      function drawShootingStar(isDay) {
+        if (meteorState !== "active" || !meteorObj || isDay) return;
         const dt = 1 / 60;
         meteorObj.yaw = wrapAngle(meteorObj.yaw + meteorObj.vyaw * dt);
         meteorObj.pitch += meteorObj.vpitch * dt;
 
+        if (followMeteor) {
+          targetYaw = meteorObj.yaw;
+          targetPitch = meteorObj.pitch;
+          targetZoom = 1.9;
+        }
+
         const head = projectSky(meteorObj.yaw, meteorObj.pitch);
-        const tail = projectSky(wrapAngle(meteorObj.yaw - 0.24), meteorObj.pitch + 0.09);
+        if (head && Math.random() < 0.7) {
+          meteorSparks.push({ x: head.x, y: head.y, vx: (Math.random() - 0.5) * 2.2, vy: (Math.random() - 0.5) * 2.2, life: 1 });
+        }
+
+        // Chispas
+        for (let i = meteorSparks.length - 1; i >= 0; i--) {
+          const sp = meteorSparks[i];
+          sp.x += sp.vx; sp.y += sp.vy; sp.life -= 0.04;
+          if (sp.life <= 0) { meteorSparks.splice(i, 1); continue; }
+          ctx.fillStyle = `rgba(254, 240, 138, ${sp.life.toFixed(2)})`;
+          ctx.beginPath(); ctx.arc(sp.x, sp.y, 2.2, 0, Math.PI * 2); ctx.fill();
+        }
+
+        const tail = projectSky(wrapAngle(meteorObj.yaw - 0.34), meteorObj.pitch + 0.11);
         if (head && tail) {
-          const grad = ctx.createLinearGradient(tail.x, tail.y, head.x, head.y);
-          grad.addColorStop(0, "rgba(255,255,255,0)");
-          grad.addColorStop(0.5, "rgba(244,114,182,0.75)");
-          grad.addColorStop(1, "#fef08a");
           ctx.save();
-          ctx.strokeStyle = grad; ctx.lineWidth = 4.2; ctx.lineCap = "round";
+          ctx.lineCap = "round";
+          const outer = ctx.createLinearGradient(tail.x, tail.y, head.x, head.y);
+          outer.addColorStop(0, "rgba(192,132,252,0)");
+          outer.addColorStop(0.55, "rgba(251,113,133,0.65)");
+          outer.addColorStop(1, "rgba(254,240,138,0.95)");
+          ctx.strokeStyle = outer; ctx.lineWidth = 9;
           ctx.beginPath(); ctx.moveTo(tail.x, tail.y); ctx.lineTo(head.x, head.y); ctx.stroke();
 
-          // Destello único de cabeza
-          const glow = ctx.createRadialGradient(head.x, head.y, 1, head.x, head.y, 26);
-          glow.addColorStop(0, "#ffffff"); glow.addColorStop(0.4, "#fde68a"); glow.addColorStop(1, "rgba(0,0,0,0)");
-          ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(head.x, head.y, 26, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2.6;
+          ctx.beginPath(); ctx.moveTo(tail.x, tail.y); ctx.lineTo(head.x, head.y); ctx.stroke();
+
+          const g = ctx.createRadialGradient(head.x, head.y, 1, head.x, head.y, 34);
+          g.addColorStop(0, "#ffffff"); g.addColorStop(0.35, "#fde68a"); g.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(head.x, head.y, 34, 0, Math.PI * 2); ctx.fill();
           ctx.restore();
         }
       }
@@ -662,44 +784,6 @@
         const dt = 1 / 60;
         animT++;
 
-        if (started) {
-          worldTime += dt;
-
-          // Movimiento en primera persona con joystick / teclado + barrera circular
-          let mx = joyX + ((keys["KeyD"] || keys["ArrowRight"]) ? 1 : 0) - ((keys["KeyA"] || keys["ArrowLeft"]) ? 1 : 0);
-          let mz = joyY + ((keys["KeyW"] || keys["ArrowUp"]) ? 1 : 0) - ((keys["KeyS"] || keys["ArrowDown"]) ? 1 : 0);
-          const mag = Math.hypot(mx, mz);
-          if (mag > 0.05) {
-            const nx = mx / Math.max(1, mag), nz = mz / Math.max(1, mag);
-            const fwdX = Math.sin(yaw), fwdZ = Math.cos(yaw);
-            const rightX = Math.cos(yaw), rightZ = -Math.sin(yaw);
-            px += (fwdX * nz + rightX * nx) * 0.09;
-            pz += (fwdZ * nz + rightZ * nx) * 0.09;
-            const rDist = Math.hypot(px, pz);
-            const maxR = DOME_RADIUS - 1.4;
-            if (rDist > maxR) { px = (px / rDist) * maxR; pz = (pz / rDist) * maxR; }
-          }
-
-          // Eventos de estrella fugaz con cooldown invisible
-          if (meteorState === "idle") {
-            meteorCooldown -= dt;
-            if (meteorCooldown <= 0 && Math.random() < 0.008) {
-              triggerMeteorEvent();
-            }
-          } else if (meteorState === "warning") {
-            meteorTimer -= dt;
-            if (meteorTimer <= 0) startMeteorFlight();
-          } else if (meteorState === "active") {
-            meteorTimer -= dt;
-            if (meteorTimer <= 0) {
-              meteorState = "idle";
-              meteorObj = null;
-              meteorBanner.classList.remove("show");
-              meteorCooldown = 28 + Math.random() * 20;
-            }
-          }
-        }
-
         const seasonIdx = Math.floor(worldTime / SEASON_DURATION) % SEASONS.length;
         const season = SEASONS[seasonIdx];
         applySeasonTheme(season);
@@ -710,6 +794,50 @@
         if (cyclePos < 10) dayFactor = cyclePos / 10;
         else if (cyclePos < DAY_DURATION - 10) dayFactor = 1;
         else if (cyclePos < DAY_DURATION) dayFactor = (DAY_DURATION - cyclePos) / 10;
+
+        if (started) {
+          worldTime += dt;
+
+          let mx = joyX + ((keys["KeyD"] || keys["ArrowRight"]) ? 1 : 0) - ((keys["KeyA"] || keys["ArrowLeft"]) ? 1 : 0);
+          let mz = joyY + ((keys["KeyW"] || keys["ArrowUp"]) ? 1 : 0) - ((keys["KeyS"] || keys["ArrowDown"]) ? 1 : 0);
+          const mag = Math.hypot(mx, mz);
+          if (mag > 0.05) {
+            const nx = mx / Math.max(1, mag), nz = mz / Math.max(1, mag);
+            const fwdX = Math.sin(yaw), fwdZ = Math.cos(yaw);
+            const rightX = Math.cos(yaw), rightZ = -Math.sin(yaw);
+            px += (fwdX * nz + rightX * nx) * 0.09;
+            pz += (fwdZ * nz + rightZ * nx) * 0.09;
+            const rDist = Math.hypot(px, pz);
+            const maxR = DOME_RADIUS - 1.2;
+            if (rDist > maxR) { px = (px / rDist) * maxR; pz = (pz / rDist) * maxR; }
+          }
+
+          // Estrellas fugaces: SOLO de noche y con probabilidad baja + intervalo aleatorio
+          if (isDay && meteorState !== "idle") {
+            meteorState = "idle"; meteorObj = null;
+            meteorAlert.classList.remove("show"); meteorBanner.classList.remove("show");
+            followMeteorBtn.style.display = "none"; followMeteor = false;
+          } else if (!isDay) {
+            if (meteorState === "idle") {
+              meteorCooldown -= dt;
+              if (meteorCooldown <= 0 && Math.random() < 0.0022) {
+                triggerMeteorEvent();
+              }
+            } else if (meteorState === "warning") {
+              meteorTimer -= dt;
+              if (meteorTimer <= 0) startMeteorFlight();
+            } else if (meteorState === "active") {
+              meteorTimer -= dt;
+              if (meteorTimer <= 0) {
+                meteorState = "idle"; meteorObj = null;
+                meteorBanner.classList.remove("show");
+                followMeteorBtn.style.display = "none";
+                if (followMeteor) { followMeteor = false; targetZoom = 1.0; }
+                meteorCooldown = 42 + Math.random() * 48;
+              }
+            }
+          }
+        }
 
         seasonBadge.textContent = season.name;
         phaseBadge.textContent = isDay ? "Día" : "Noche";
@@ -726,7 +854,6 @@
 
         const starVis = Math.max(0.16, 1 - dayFactor * 0.85);
 
-        // Estrellas de fondo
         ctx.save();
         for (const s of bgStars) {
           const pt = projectSky(s.yaw, s.pitch);
@@ -737,7 +864,6 @@
         }
         ctx.restore();
 
-        // Constelaciones
         ctx.save();
         ctx.strokeStyle = `rgba(253, 230, 138, ${(starVis * 0.45).toFixed(2)})`;
         ctx.lineWidth = 1.2;
@@ -752,7 +878,6 @@
         }
         ctx.restore();
 
-        // Estrellas especiales
         SPECIAL_STARS.forEach((s, idx) => {
           const pt = projectSky(s.yaw, s.pitch);
           if (!pt) return;
@@ -767,21 +892,20 @@
           }
         });
 
-        drawShootingStar();
+        drawShootingStar(isDay);
         drawDomeRibs(season);
-        drawFloorGrid(season);
-        drawParkProps(season);
+        drawParkGround(season, dayFactor);
+        drawTrees(season);
 
-        // Partículas ambientales 3D: SOLO en Otoño
         if (season.hasParticles) {
           ctx.save();
           for (const lf of autumnLeaves) {
             lf.y -= lf.vy;
             lf.x += Math.sin(animT * 0.03 + lf.phase) * 0.015;
-            if (lf.y < 0.2) lf.y = 8.5;
+            if (lf.y < 0.25) lf.y = 8.5;
             const p = projectWorld(lf.x, lf.y, lf.z);
             if (!p) continue;
-            ctx.fillStyle = season.foliage[lf.tone];
+            ctx.fillStyle = season.canopy[lf.c];
             ctx.beginPath(); ctx.ellipse(p.x, p.y, Math.max(2, 16 / p.z), Math.max(1.2, 9 / p.z), lf.phase, 0, Math.PI * 2); ctx.fill();
           }
           ctx.restore();
@@ -790,7 +914,6 @@
         requestAnimationFrame(loop);
       }
 
-      // Joystick táctil
       joyWrap.addEventListener("touchstart", e => {
         const t = e.changedTouches[0];
         joyActive = true; joyId = t.identifier;
@@ -816,10 +939,10 @@
       window.addEventListener("keydown", e => { keys[e.code] = true; });
       window.addEventListener("keyup", e => { keys[e.code] = false; });
 
-      // Cámara drag + toque en estrella
       canvas.addEventListener("pointerdown", e => {
         if (!started || inspecting) return;
         dragging = true; moved = false; lastX = e.clientX; lastY = e.clientY;
+        followMeteor = false;
       });
       canvas.addEventListener("pointermove", e => {
         if (!dragging || inspecting) return;
@@ -827,7 +950,7 @@
         if (Math.hypot(dx, dy) > 4) moved = true;
         lastX = e.clientX; lastY = e.clientY;
         targetYaw = wrapAngle(targetYaw - dx * 0.0055);
-        targetPitch = Math.max(0.06, Math.min(1.22, targetPitch + dy * 0.0045));
+        targetPitch = Math.max(-0.08, Math.min(1.22, targetPitch + dy * 0.0045));
       });
       window.addEventListener("pointerup", e => {
         if (!dragging) return;
@@ -847,6 +970,13 @@
         joyWrap.classList.add("show");
         starBar.classList.add("show");
         chime(523.25, 0.7);
+      });
+
+      followMeteorBtn.addEventListener("click", () => {
+        if (meteorState !== "active" || !meteorObj) return;
+        followMeteor = !followMeteor;
+        targetZoom = followMeteor ? 1.9 : 1.0;
+        followMeteorBtn.classList.toggle("primary", followMeteor);
       });
 
       viewStarBtn.addEventListener("click", () => {
