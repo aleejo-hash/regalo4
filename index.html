@@ -109,13 +109,13 @@
 
       const SEASON_DURATION = 120, DAY_DURATION = 60, CYCLE_DURATION = 120;
       const DOME_RADIUS = 48;
-      const GROUND_Y = 0;
+      const WATER_LEVEL = 0;
 
       const SEASONS = [
-        { name: "Primavera", accent: "#f472b6", accent2: "#fbcfe8", panel: "rgba(33,14,29,0.8)", border: "rgba(249,168,212,0.38)", grass: 0x4b8f56, water: 0x3fa7d6, rib: 0xffd6e7, skyNight: 0x0b0718, skyDay: 0x6ea8d6, skySunset: 0xf472b6, cloudDay: 0xfff5f9, cloudNight: 0x2a2342, cloudSunset: 0xfed7aa, moonGlow: 0xdbeafe },
-        { name: "Verano", accent: "#38bdf8", accent2: "#fde68a", panel: "rgba(10,26,38,0.8)", border: "rgba(125,211,252,0.38)", grass: 0x3a7d44, water: 0x2ec4b6, rib: 0xbae6fd, skyNight: 0x060c1d, skyDay: 0x3b8fd1, skySunset: 0xf97316, cloudDay: 0xf8fafc, cloudNight: 0x1d2d4a, cloudSunset: 0xfde68a, moonGlow: 0xbae6fd },
-        { name: "Otoño", accent: "#fb923c", accent2: "#fde68a", panel: "rgba(36,17,11,0.82)", border: "rgba(253,186,116,0.38)", grass: 0x8a6035, water: 0x5c7a89, rib: 0xfed7aa, skyNight: 0x140814, skyDay: 0xc28a6b, skySunset: 0xea580c, cloudDay: 0xffedd5, cloudNight: 0x382034, cloudSunset: 0xfdba74, moonGlow: 0xfde68a },
-        { name: "Invierno", accent: "#93c5fd", accent2: "#e0f2fe", panel: "rgba(11,20,38,0.82)", border: "rgba(186,230,253,0.38)", grass: 0xd0e0eb, water: 0x74a8c9, rib: 0xe0f2fe, skyNight: 0x050a18, skyDay: 0x8fb2d4, skySunset: 0xc084fc, cloudDay: 0xf1f5f9, cloudNight: 0x223354, cloudSunset: 0xfbcfe8, moonGlow: 0xe0f2fe }
+        { name: "Primavera", accent: "#f472b6", accent2: "#fbcfe8", panel: "rgba(33,14,29,0.8)", border: "rgba(249,168,212,0.38)", grass: 0x4b8f56, shore: 0xb79f78, bed: 0x1e4a52, water: 0x3fa7d6, rib: 0xffd6e7, skyNight: 0x0b0718, skyDay: 0x6ea8d6, skySunset: 0xf472b6, cloudDay: 0xfff5f9, cloudNight: 0x2a2342, cloudSunset: 0xfed7aa, moonGlow: 0xdbeafe },
+        { name: "Verano", accent: "#38bdf8", accent2: "#fde68a", panel: "rgba(10,26,38,0.8)", border: "rgba(125,211,252,0.38)", grass: 0x3a7d44, shore: 0xc9b080, bed: 0x13424c, water: 0x2ec4b6, rib: 0xbae6fd, skyNight: 0x060c1d, skyDay: 0x3b8fd1, skySunset: 0xf97316, cloudDay: 0xf8fafc, cloudNight: 0x1d2d4a, cloudSunset: 0xfde68a, moonGlow: 0xbae6fd },
+        { name: "Otoño", accent: "#fb923c", accent2: "#fde68a", panel: "rgba(36,17,11,0.82)", border: "rgba(253,186,116,0.38)", grass: 0x8a6035, shore: 0xa6825c, bed: 0x2c3c44, water: 0x5c7a89, rib: 0xfed7aa, skyNight: 0x140814, skyDay: 0xc28a6b, skySunset: 0xea580c, cloudDay: 0xffedd5, cloudNight: 0x382034, cloudSunset: 0xfdba74, moonGlow: 0xfde68a },
+        { name: "Invierno", accent: "#93c5fd", accent2: "#e0f2fe", panel: "rgba(11,20,38,0.82)", border: "rgba(186,230,253,0.38)", grass: 0xd0e0eb, shore: 0x9ab0bd, bed: 0x1f3a4f, water: 0x74a8c9, rib: 0xe0f2fe, skyNight: 0x050a18, skyDay: 0x8fb2d4, skySunset: 0xc084fc, cloudDay: 0xf1f5f9, cloudNight: 0x223354, cloudSunset: 0xfbcfe8, moonGlow: 0xe0f2fe }
       ];
 
       const SPECIAL_STARS = [
@@ -196,13 +196,11 @@
       const LAKE_RADIUS = 10.5;
       const RIVER_HALF_WIDTH = 3.2;
 
-      // Función de centro del río serpenteante en función de X (va desde el lago hasta el borde este del domo)
       function riverCenterZ(x) {
         return -8 + Math.sin((x + 6) * 0.13) * 7.5 + Math.cos((x + 12) * 0.07) * 3.0;
       }
 
       function distToRiver(x, z) {
-        // El río nace dentro del lago (x >= -10) y llega hasta el borde del domo
         if (x < -12) return Infinity;
         return Math.abs(z - riverCenterZ(x));
       }
@@ -213,83 +211,114 @@
         return Math.min(dLake, dRiver);
       }
 
-      function getZone(x, z) {
-        return distToWaterEdge(x, z) < 0 ? "agua" : "tierra";
-      }
-
-      // Colinas suaves: siempre valen 0 exactamente en la orilla del agua
+      // Altura continua de la tierra: baja suavemente al lecho del agua (sin escalones ni serrucho)
       function getLandHeight(x, z) {
         const dWater = distToWaterEdge(x, z);
-        if (dWater <= 0.1) return GROUND_Y;
-        const coastBlend = smoothstep(0.1, 7.5, dWater);
         const distCenter = Math.hypot(x, z);
         const hills =
           Math.sin(x * 0.075) * Math.cos(z * 0.075) * 1.15 +
           Math.sin(x * 0.13 + 1.1) * Math.sin(z * 0.11) * 0.55 +
           Math.pow(Math.max(0, (distCenter - 28) / 20), 1.35) * 3.6;
-        return GROUND_Y + Math.max(0, hills + 0.35) * coastBlend;
+
+        // Transición suave de fondo profundo -> orilla -> colinas
+        const bedDepth = -1.65;
+        const landBlend = smoothstep(-3.8, 6.2, dWater);
+        const waterDip = smoothstep(1.2, -3.6, dWater);
+
+        return (hills + 0.35) * landBlend + bedDepth * waterDip;
       }
 
-      // ============================================================
-      // 1) MALLA "agua": UN SOLO NIVEL PLANO (LAGO + RÍO) EN y = 0
-      // 2) MALLA "tierra": COLINAS PERFORADAS EN TODA LA ZONA DE AGUA
-      // ============================================================
-      const GRID_RES = 112;
+      // 1) Malla TIERRA continua con colores por vértice (césped -> orilla -> lecho profundo)
+      const GRID_RES = 148;
       const HALF = DOME_RADIUS + 1.5;
       const landGeo = new THREE.PlaneGeometry(HALF * 2, HALF * 2, GRID_RES, GRID_RES);
       landGeo.rotateX(-Math.PI / 2);
 
-      // Ajustar altura de cada vértice de tierra (0 en la orilla, colinas afuera)
       const lp = landGeo.attributes.position;
-      for (let i = 0; i < lp.count; i++) {
-        const vx = lp.getX(i), vz = lp.getZ(i);
-        lp.setY(i, getLandHeight(vx, vz));
-      }
+      const landColors = new Float32Array(lp.count * 3);
+      const landHeights = new Float32Array(lp.count);
+      const landDWaters = new Float32Array(lp.count);
 
-      // Perforar los triángulos de tierra que caigan dentro del lago, del río o fuera del domo
+      // Recortar solo el borde circular exterior del domo (mantiene el agua y orilla 100% suaves)
       const oldIdx = landGeo.index.array;
-      const newLandIdx = [];
+      const keptIdx = [];
       for (let i = 0; i < oldIdx.length; i += 3) {
         const a = oldIdx[i], b = oldIdx[i + 1], c = oldIdx[i + 2];
         const cx = (lp.getX(a) + lp.getX(b) + lp.getX(c)) / 3;
         const cz = (lp.getZ(a) + lp.getZ(b) + lp.getZ(c)) / 3;
         if (Math.hypot(cx, cz) > HALF) continue;
-        if (getZone(cx, cz) === "agua") continue; // Perforación real
-        newLandIdx.push(a, b, c);
+        keptIdx.push(a, b, c);
       }
-      landGeo.setIndex(newLandIdx);
+      landGeo.setIndex(keptIdx);
+
+      for (let i = 0; i < lp.count; i++) {
+        const vx = lp.getX(i), vz = lp.getZ(i);
+        const h = getLandHeight(vx, vz);
+        lp.setY(i, h);
+        landHeights[i] = h;
+        landDWaters[i] = distToWaterEdge(vx, vz);
+      }
+      landGeo.setAttribute("color", new THREE.BufferAttribute(landColors, 3));
       landGeo.computeVertexNormals();
-      const landMat = new THREE.MeshStandardMaterial({ color: SEASONS[0].grass, roughness: 0.92, side: THREE.DoubleSide });
+
+      const landMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0.02 });
       const landMesh = new THREE.Mesh(landGeo, landMat);
       landMesh.name = "tierra";
       scene.add(landMesh);
 
-      // Malla de AGUA: exactamente los triángulos complementarios (lago + río) en y = GROUND_Y
-      const waterGeo = new THREE.PlaneGeometry(HALF * 2, HALF * 2, GRID_RES, GRID_RES);
+      const tmpGrass = new THREE.Color(), tmpShore = new THREE.Color(), tmpBed = new THREE.Color(), tmpVCol = new THREE.Color();
+      let lastSeasonIdx = -1;
+      function updateTerrainColors(season) {
+        tmpGrass.setHex(season.grass);
+        tmpShore.setHex(season.shore);
+        tmpBed.setHex(season.bed);
+        const cAttr = landGeo.attributes.color;
+        for (let i = 0; i < lp.count; i++) {
+          const d = landDWaters[i];
+          if (d < -0.5) {
+            const t = smoothstep(-0.5, -3.5, d);
+            tmpVCol.copy(tmpShore).lerp(tmpBed, t);
+          } else if (d < 2.2) {
+            const t = smoothstep(-0.5, 2.2, d);
+            tmpVCol.copy(tmpShore).lerp(tmpGrass, t);
+          } else {
+            tmpVCol.copy(tmpGrass);
+          }
+          cAttr.setXYZ(i, tmpVCol.r, tmpVCol.g, tmpVCol.b);
+        }
+        cAttr.needsUpdate = true;
+      }
+      updateTerrainColors(SEASONS[0]);
+
+      // 2) Malla AGUA DINÁMICA: olas suaves sobre la cuenca en y = WATER_LEVEL
+      const WATER_RES = 96;
+      const waterGeo = new THREE.PlaneGeometry(HALF * 2, HALF * 2, WATER_RES, WATER_RES);
       waterGeo.rotateX(-Math.PI / 2);
       const wp = waterGeo.attributes.position;
-      const newWaterIdx = [];
-      for (let i = 0; i < oldIdx.length; i += 3) {
-        const a = oldIdx[i], b = oldIdx[i + 1], c = oldIdx[i + 2];
+      const wIdx = waterGeo.index.array;
+      const keptWaterIdx = [];
+      for (let i = 0; i < wIdx.length; i += 3) {
+        const a = wIdx[i], b = wIdx[i + 1], c = wIdx[i + 2];
         const cx = (wp.getX(a) + wp.getX(b) + wp.getX(c)) / 3;
         const cz = (wp.getZ(a) + wp.getZ(b) + wp.getZ(c)) / 3;
         if (Math.hypot(cx, cz) > HALF) continue;
-        if (getZone(cx, cz) !== "agua") continue; // Solo dentro de la perforación
-        newWaterIdx.push(a, b, c);
+        // Margen suave: el agua queda ligeramente debajo de la orilla de tierra para cero serrucho
+        if (distToWaterEdge(cx, cz) > 2.2) continue;
+        keptWaterIdx.push(a, b, c);
       }
-      waterGeo.setIndex(newWaterIdx);
+      waterGeo.setIndex(keptWaterIdx);
       waterGeo.computeVertexNormals();
+
       const waterMat = new THREE.MeshStandardMaterial({
         color: SEASONS[0].water,
-        roughness: 0.14,
-        metalness: 0.45,
+        roughness: 0.16,
+        metalness: 0.42,
         transparent: true,
-        opacity: 0.92,
-        side: THREE.DoubleSide
+        opacity: 0.78
       });
       const waterMesh = new THREE.Mesh(waterGeo, waterMat);
       waterMesh.name = "agua";
-      waterMesh.position.y = GROUND_Y;
+      waterMesh.position.y = WATER_LEVEL;
       scene.add(waterMesh);
 
       // Domo
@@ -381,7 +410,7 @@
       }
       meteorGroup.visible = false; scene.add(meteorGroup);
 
-      // Estado (inicia en "tierra" mirando hacia el lago y el río)
+      // Estado
       let started = false, worldTime = 50;
       let px = 8, pz = 15;
       let yaw = -0.58, pitch = 0.02, targetYaw = -0.58, targetPitch = 0.02;
@@ -419,14 +448,17 @@
         targetPitch = Math.atan2(dy, Math.max(0.001, Math.hypot(dx, dz)));
       }
 
-      function applySeasonTheme(s) {
+      function applySeasonTheme(s, idx) {
         const r = document.documentElement.style;
         r.setProperty("--accent", s.accent); r.setProperty("--accent-2", s.accent2); r.setProperty("--panel", s.panel); r.setProperty("--border", s.border);
-        landMat.color.setHex(s.grass); waterMat.color.setHex(s.water); domeMat.color.setHex(s.rib);
+        waterMat.color.setHex(s.water); domeMat.color.setHex(s.rib);
         moonHaloMat.color.setHex(s.moonGlow);
+        if (idx !== lastSeasonIdx) {
+          lastSeasonIdx = idx;
+          updateTerrainColors(s);
+        }
       }
 
-      // Colisión sólida: dentro del domo y fuera de toda la zona de agua (lago + río)
       function canWalkTo(x, z) {
         if (Math.hypot(x, z) > DOME_RADIUS - 2.6) return false;
         return distToWaterEdge(x, z) >= 0.9;
@@ -509,8 +541,19 @@
           }
         }
 
-        const season = SEASONS[Math.floor(worldTime / SEASON_DURATION) % SEASONS.length];
-        applySeasonTheme(season);
+        const seasonIdx = Math.floor(worldTime / SEASON_DURATION) % SEASONS.length;
+        const season = SEASONS[seasonIdx];
+        applySeasonTheme(season, seasonIdx);
+
+        // Olas suaves y dinámicas en la superficie del agua
+        const wPos = waterGeo.attributes.position;
+        const wt = worldTime * 1.9;
+        for (let i = 0; i < wPos.count; i++) {
+          const wx = wPos.getX(i), wz = wPos.getZ(i);
+          const wave = Math.sin(wx * 0.42 + wt) * 0.065 + Math.cos(wz * 0.38 - wt * 0.85) * 0.055;
+          wPos.setY(i, wave);
+        }
+        wPos.needsUpdate = true;
 
         const cPos = worldTime % CYCLE_DURATION;
         const cycleFrac = cPos / CYCLE_DURATION;
