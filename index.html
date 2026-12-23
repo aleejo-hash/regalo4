@@ -177,6 +177,8 @@
       ];
 
       const NPC_SPAWN_LINE = "tranquila, jamas estaras sola mientras me tengas a mi, siempre encontrare la manera de estar a tu lado";
+      const NPC_RETURN_LINE = "hola mami, de que deseas conversar?";
+      const NPC_DESPAWN_LINE = "te estare esperando justo aqui mi amor";
 
       const JOKES = [
         "¿Qué le dice una estrella a otra? ¡Hoy salimos sin filtro!",
@@ -547,7 +549,7 @@
 
       // Estado del diálogo y 3 botones del NPC
       let npcDialogueTimer = null, npcHideTimeout = null, npcVoiceStep = 0;
-      let npcActionsUnlocked = false, npcIsSpeaking = false;
+      let npcActionsUnlocked = false, npcIsSpeaking = false, npcSpawnGreetingUsed = false;
       let lastJokeIdx = -1, lastUsIdx = -1, lastStoryIdx = -1;
 
       function syncNpcActions() {
@@ -584,7 +586,7 @@
         } catch (_) {}
       }
 
-      function startNpcTypewriter(line, label, unlockActionsOnFinish, pitchScale = 1.0) {
+      function startNpcTypewriter(line, label, unlockActionsOnFinish, pitchScale = 1.0, requireSeated = true) {
         stopNpcDialogue(true);
         npcActions.classList.remove("show");
         npcLabel.textContent = label;
@@ -593,14 +595,14 @@
         let idx = 0;
 
         npcDialogueTimer = setInterval(() => {
-          if (!seatedOnSwing) {
+          if (requireSeated && !seatedOnSwing) {
             stopNpcDialogue(false);
             return;
           }
           idx++;
           npcDialogueText.textContent = line.slice(0, idx);
           const ch = line[idx - 1];
-          if (ch && ch !== " " && ch !== "," && ch !== "." && idx % 2 === 1) {
+          if (ch && ch !== " " && ch !== "," && ch !== "." && ch !== "?" && idx % 2 === 1) {
             playNpcVoiceBlip(idx, pitchScale);
           }
           if (idx >= line.length) {
@@ -1085,7 +1087,7 @@
       let walkBobPhase = 0, walkBobAmount = 0;
       let yaw = -Math.PI / 2, pitch = 0.02, targetYaw = -Math.PI / 2, targetPitch = 0.02;
       let fov = 65, targetFov = 65, inspecting = false, selectedStar = 0, followMeteor = false;
-      let seatedOnSwing = false, swingAngle = 0, swingVel = 0, swingReturnTime = 0;
+      let seatedOnSwing = false, swingAngle = 0, swingVel = 0, swingReturnTime = 0, swingAutoPhase = 0;
       let joyActive = false, joyId = null, joyX = 0, joyY = 0;
       const keys = {};
       let dragging = false, moved = false, lastX = 0, lastY = 0;
@@ -1158,19 +1160,27 @@
 
       function cancelOtherZoomsForNpc() { inspecting = false; starCard.classList.remove("show"); followMeteor = false; followMeteorBtn.classList.remove("primary"); }
       function enterSwing() {
-        seatedOnSwing = true; swingReturnTime = 0; swingSitBtn.style.display = "none"; swingLeaveBtn.style.display = "inline-flex";
+        seatedOnSwing = true; swingReturnTime = 0; swingAutoPhase = 0;
+        swingSitBtn.style.display = "none"; swingLeaveBtn.style.display = "inline-flex";
         cancelOtherZoomsForNpc(); npcAnimDir = 1; focusNpcSpawn = true; focusNpcDespawn = false;
         if (npcGroup) npcGroup.visible = true;
         playCrystalSound("spawn");
-        startNpcTypewriter(NPC_SPAWN_LINE, "✦ Constelación", true, 1.0);
+        if (!npcSpawnGreetingUsed) {
+          npcSpawnGreetingUsed = true;
+          startNpcTypewriter(NPC_SPAWN_LINE, "✦ Constelación", true, 1.0, true);
+        } else {
+          startNpcTypewriter(NPC_RETURN_LINE, "✦ Constelación", true, 1.06, true);
+        }
       }
       function leaveSwing() {
-        seatedOnSwing = false; swingReturnTime = 0; swingSitBtn.style.display = "inline-flex"; swingLeaveBtn.style.display = "none";
+        seatedOnSwing = false; swingReturnTime = 0;
+        swingSitBtn.style.display = "inline-flex"; swingLeaveBtn.style.display = "none";
         npcActionsUnlocked = false;
         stopNpcDialogue(false);
         cancelOtherZoomsForNpc(); npcAnimDir = -1; focusNpcSpawn = false; focusNpcDespawn = true;
         targetFov = 36; px = ISLAND_CENTER.x + 2.8; pz = ISLAND_CENTER.z - 1.2;
         playCrystalSound("despawn");
+        startNpcTypewriter(NPC_DESPAWN_LINE, "✦ Constelación", false, 0.94, false);
       }
 
       function updateConstellationNpc(dt) {
@@ -1321,9 +1331,10 @@
             } else walkBobAmount *= 0.85;
           } else {
             walkBobAmount *= 0.8;
-            const pump = Math.max(-1, Math.min(1, forward));
-            swingVel += (-pump * 1.45 - swingAngle * 4.2) * dt; swingVel *= 0.965;
-            swingAngle = Math.max(-0.62, Math.min(0.62, swingAngle + swingVel * dt));
+            swingAutoPhase += dt * 1.45;
+            const autoAngle = Math.sin(swingAutoPhase) * 0.26;
+            swingAngle += (autoAngle - swingAngle) * Math.min(1, dt * 4.5);
+            swingVel = 0;
           }
 
           if (!isDay) {
@@ -1346,10 +1357,10 @@
           }
         }
 
-        if (!seatedOnSwing && (Math.abs(swingAngle) > 0.002 || Math.abs(swingVel) > 0.002)) {
-          swingReturnTime += dt; const damping = Math.min(0.992, 0.94 + swingReturnTime * 0.025);
-          swingVel += (-swingAngle * 7.8) * dt; swingVel *= damping; swingAngle += swingVel * dt;
-          if (Math.abs(swingAngle) < 0.0025 && Math.abs(swingVel) < 0.004) { swingAngle = 0; swingVel = 0; swingReturnTime = 0; }
+        if (!seatedOnSwing && (Math.abs(swingAngle) > 0.0015 || Math.abs(swingVel) > 0.0015)) {
+          swingReturnTime += dt; const damping = Math.min(0.985, 0.92 + swingReturnTime * 0.03);
+          swingVel += (-swingAngle * 9.5) * dt; swingVel *= damping; swingAngle += swingVel * dt;
+          if (Math.abs(swingAngle) < 0.002 && Math.abs(swingVel) < 0.004) { swingAngle = 0; swingVel = 0; swingReturnTime = 0; }
         }
         if (swingPivot) { swingPivot.rotation.x = swingAngle; swingPivot.getWorldPosition(swingWorldAnchor); }
 
@@ -1487,15 +1498,15 @@
 
       btnJoke.addEventListener("click", () => {
         const line = pickRandomNoRepeat(JOKES, i => { lastJokeIdx = i; }, lastJokeIdx);
-        startNpcTypewriter(line, "✦ Chiste de constelación", true, 1.12);
+        startNpcTypewriter(line, "✦ Chiste de constelación", true, 1.12, true);
       });
       btnUs.addEventListener("click", () => {
         const line = pickRandomNoRepeat(US_STORIES, i => { lastUsIdx = i; }, lastUsIdx);
-        startNpcTypewriter(line, "✦ Adviento · 14.06", true, 0.96);
+        startNpcTypewriter(line, "✦ Adviento · 14.06", true, 0.96, true);
       });
       btnStory.addEventListener("click", () => {
         const line = pickRandomNoRepeat(CURIOUS_STORIES, i => { lastStoryIdx = i; }, lastStoryIdx);
-        startNpcTypewriter(line, "✦ Dato curioso", true, 1.04);
+        startNpcTypewriter(line, "✦ Dato curioso", true, 1.04, true);
       });
 
       swingSitBtn.addEventListener("click", enterSwing); swingLeaveBtn.addEventListener("click", leaveSwing);
