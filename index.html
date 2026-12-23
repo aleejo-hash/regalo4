@@ -222,6 +222,7 @@
       }
 
       const glowTex = makeGlowTexture("rgba(255,255,255,1)", "rgba(253,230,138,0.45)");
+      const blueGlowTex = makeGlowTexture("rgba(186,230,253,1)", "rgba(56,189,248,0.55)");
       const npcStarTex = makeGlowTexture("rgba(255,255,255,1)", "rgba(255,255,255,0.22)");
       const fireflyTex = makeFireflyTexture();
       const sunHaloTex = makeGlowTexture("rgba(255,248,220,0.95)", "rgba(251,191,36,0.38)");
@@ -270,6 +271,14 @@
         const dLake = Math.max(dLakeOuter, dIsland);
         const dRiver = distToRiver(x, z) - RIVER_HALF_WIDTH;
         return Math.min(dLake, dRiver);
+      }
+
+      function isSwimWater(x, z) {
+        if (Math.hypot(x, z) > DOME_RADIUS - 3.0) return false;
+        const dIsland = Math.hypot(x - ISLAND_CENTER.x, z - ISLAND_CENTER.z);
+        if (dIsland < ISLAND_RADIUS + 1.45) return false;
+        if (isOnBridgeDeck(x, z)) return false;
+        return distToWaterEdge(x, z) < -0.95;
       }
 
       function isOnBridgeDeck(x, z) {
@@ -501,8 +510,8 @@
         const r = 0.38 + (i % 3) * 0.14;
         return new THREE.Vector3(Math.cos(a) * r, (Math.sin(a * 1.7) * 0.35) + 0.12, Math.sin(a) * r);
       });
-      let npcAnimProgress = 0; // 0 = oculto, 1 = constelación completa
-      let npcAnimDir = 0;      // 1 = apareciendo, -1 = desapareciendo, 0 = quieto
+      let npcAnimProgress = 0;
+      let npcAnimDir = 0;
       let focusNpcSpawn = false;
       let focusNpcDespawn = false;
       const npcWorldCenter = new THREE.Vector3();
@@ -521,25 +530,12 @@
         }
         const ptsGeo = new THREE.BufferGeometry();
         ptsGeo.setAttribute("position", new THREE.BufferAttribute(posArr, 3));
-        const ptsMat = new THREE.PointsMaterial({
-          map: npcStarTex,
-          color: 0xffffff,
-          size: 0.11,
-          transparent: true,
-          opacity: 0,
-          depthWrite: false
-        });
+        const ptsMat = new THREE.PointsMaterial({ map: npcStarTex, color: 0xffffff, size: 0.11, transparent: true, opacity: 0, depthWrite: false });
         npcStarPoints = new THREE.Points(ptsGeo, ptsMat);
         npcGroup.add(npcStarPoints);
 
         npcGlowSprites = npcNodes.map(([x, y, z], i) => {
-          const sp = new THREE.Sprite(new THREE.SpriteMaterial({
-            map: npcStarTex,
-            color: i < 3 ? 0xfce7f3 : 0xe2e8f0,
-            transparent: true,
-            opacity: 0,
-            depthWrite: false
-          }));
+          const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: npcStarTex, color: i < 3 ? 0xfce7f3 : 0xe2e8f0, transparent: true, opacity: 0, depthWrite: false }));
           sp.position.set(x, y, z);
           const s = i === 0 || i === 6 ? 0.15 : 0.11;
           sp.scale.set(s, s, 1);
@@ -556,12 +552,7 @@
         }
         const lineGeo = new THREE.BufferGeometry();
         lineGeo.setAttribute("position", new THREE.BufferAttribute(linePosArr, 3));
-        const lineMat = new THREE.LineBasicMaterial({
-          color: 0xf5d0fe,
-          transparent: true,
-          opacity: 0,
-          depthWrite: false
-        });
+        const lineMat = new THREE.LineBasicMaterial({ color: 0xf5d0fe, transparent: true, opacity: 0, depthWrite: false });
         npcLineSegments = new THREE.LineSegments(lineGeo, lineMat);
         npcGroup.add(npcLineSegments);
 
@@ -596,52 +587,34 @@
           swingWing.position.set(-0.28, 2.35, -0.35);
           swingWing.rotation.y = Math.PI * 0.55;
 
-          const pivotX = 2.02;
-          const branchLen = 3.25;
+          const pivotX = 2.02, branchLen = 3.25;
           const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.18, branchLen, 8), trunkMat);
-          branch.rotation.z = Math.PI * 0.5;
-          branch.position.set(branchLen * 0.5 - 0.18, 0.08, 0);
+          branch.rotation.z = Math.PI * 0.5; branch.position.set(branchLen * 0.5 - 0.18, 0.08, 0);
           swingWing.add(branch);
 
           const branchLeaves = [
-            [0.7, 0.34, 0.05, 0.62, canopyMatA],
-            [1.45, 0.38, -0.06, 0.72, canopyMatB],
-            [2.15, 0.32, 0.08, 0.65, canopyMatA],
-            [2.78, 0.26, -0.04, 0.52, canopyMatB]
+            [0.7, 0.34, 0.05, 0.62, canopyMatA], [1.45, 0.38, -0.06, 0.72, canopyMatB],
+            [2.15, 0.32, 0.08, 0.65, canopyMatA], [2.78, 0.26, -0.04, 0.52, canopyMatB]
           ];
           for (const [lx, ly, lz, lr, lmat] of branchLeaves) {
             const leaf = new THREE.Mesh(new THREE.DodecahedronGeometry(lr, 0), lmat);
-            leaf.position.set(lx, ly, lz);
-            leaf.scale.set(1.25, 0.65, 1.05);
-            swingWing.add(leaf);
+            leaf.position.set(lx, ly, lz); leaf.scale.set(1.25, 0.65, 1.05); swingWing.add(leaf);
           }
 
-          swingPivot = new THREE.Group();
-          swingPivot.position.set(pivotX, 0.08, 0);
-
+          swingPivot = new THREE.Group(); swingPivot.position.set(pivotX, 0.08, 0);
           const ropeLen = 1.62;
           for (const rx of [-0.72, 0.72]) {
             for (const rz of [-0.26, 0.26]) {
-              const topPt = new THREE.Vector3(rx, 0, rz);
-              const botPt = new THREE.Vector3(rx, -ropeLen, rz);
+              const topPt = new THREE.Vector3(rx, 0, rz), botPt = new THREE.Vector3(rx, -ropeLen, rz);
               const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, topPt.distanceTo(botPt), 6), ropeMat);
-              rope.position.copy(topPt).add(botPt).multiplyScalar(0.5);
-              swingPivot.add(rope);
+              rope.position.copy(topPt).add(botPt).multiplyScalar(0.5); swingPivot.add(rope);
             }
           }
-          const benchSeat = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.11, 0.62), seatMat);
-          benchSeat.position.set(0, -ropeLen, 0);
-          swingPivot.add(benchSeat);
-
-          const benchBack = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.42, 0.09), seatMat);
-          benchBack.position.set(0, -ropeLen + 0.26, -0.27);
-          benchBack.rotation.x = -0.14;
-          swingPivot.add(benchBack);
-
+          const benchSeat = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.11, 0.62), seatMat); benchSeat.position.set(0, -ropeLen, 0); swingPivot.add(benchSeat);
+          const benchBack = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.42, 0.09), seatMat); benchBack.position.set(0, -ropeLen + 0.26, -0.27); benchBack.rotation.x = -0.14; swingPivot.add(benchBack);
           swingPivot.add(buildConstellationNpc(-ropeLen));
 
-          swingWing.add(swingPivot);
-          g.add(swingWing);
+          swingWing.add(swingPivot); g.add(swingWing);
         }
 
         scene.add(g);
@@ -658,6 +631,196 @@
       bulbHalo.position.y = 2.38; bulbHalo.scale.set(2.4, 2.4, 1);
       lampGroup.add(pole, bulb, bulbHalo); scene.add(lampGroup);
       const islandLampLight = new THREE.PointLight(0xffdf9e, 0, 14, 1.6); islandLampLight.position.set(lampX, lampY + 2.45, lampZ); scene.add(islandLampLight);
+
+      // PLANTAS ACUÁTICAS VARIADAS + LUCES AZULES SUBMARINAS NOCTURNAS
+      const aquaticGroup = new THREE.Group();
+      const lilyPadMat = new THREE.MeshStandardMaterial({ color: 0x2f855a, roughness: 0.72, side: THREE.DoubleSide });
+      const reedMat = new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.85 });
+      const kelpMat = new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.78 });
+      const subBlueMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.1, roughness: 0.35 });
+      const lotusColors = [0xf9a8d4, 0xfde68a, 0xe0f2fe, 0xfbcfe8];
+
+      const animatedReeds = [];
+      const underwaterBlueLights = [];
+
+      function addLilyPad(x, z, r, withFlower) {
+        const g = new THREE.Group();
+        g.position.set(x, WATER_LEVEL + 0.025, z);
+        const pad = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.03, 14, 1, false, 0.3, Math.PI * 2 - 0.6), lilyPadMat);
+        g.add(pad);
+        if (withFlower) {
+          const fMat = new THREE.MeshStandardMaterial({ color: lotusColors[Math.floor(rng() * lotusColors.length)], roughness: 0.5 });
+          for (let p = 0; p < 6; p++) {
+            const a = (p / 6) * Math.PI * 2;
+            const petal = new THREE.Mesh(new THREE.ConeGeometry(r * 0.24, r * 0.52, 5), fMat);
+            petal.position.set(Math.cos(a) * r * 0.14, r * 0.22, Math.sin(a) * r * 0.14);
+            petal.rotation.z = -Math.cos(a) * 0.55; petal.rotation.x = Math.sin(a) * 0.55;
+            g.add(petal);
+          }
+        }
+        aquaticGroup.add(g);
+      }
+
+      function addReedCluster(x, z, count, scale) {
+        const baseY = getLandHeight(x, z);
+        for (let i = 0; i < count; i++) {
+          const a = rng() * Math.PI * 2, d = rng() * 0.55;
+          const h = (0.85 + rng() * 1.15) * scale;
+          const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.045, h, 5), reedMat);
+          const sx = x + Math.cos(a) * d, sz = z + Math.sin(a) * d;
+          stalk.position.set(sx, Math.max(WATER_LEVEL - 0.35, baseY) + h * 0.45, sz);
+          aquaticGroup.add(stalk);
+          if (rng() > 0.45) {
+            const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.24, 6), new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 }));
+            tip.position.set(0, h * 0.42, 0); stalk.add(tip);
+          }
+          animatedReeds.push({ mesh: stalk, phase: rng() * Math.PI * 2, amp: 0.04 + rng() * 0.05 });
+        }
+      }
+
+      function addUnderwaterBluePlant(x, z, withPointLight) {
+        const g = new THREE.Group();
+        g.position.set(x, WATER_LEVEL - 0.72, z);
+        const strands = 4 + Math.floor(rng() * 3);
+        for (let i = 0; i < strands; i++) {
+          const a = (i / strands) * Math.PI * 2 + rng() * 0.5;
+          const h = 0.55 + rng() * 0.65;
+          const blade = new THREE.Mesh(new THREE.ConeGeometry(0.14, h, 6), i % 2 === 0 ? subBlueMat : kelpMat);
+          blade.position.set(Math.cos(a) * 0.26, h * 0.35, Math.sin(a) * 0.26);
+          blade.rotation.z = -Math.cos(a) * 0.25; blade.rotation.x = Math.sin(a) * 0.25;
+          g.add(blade);
+        }
+        const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: blueGlowTex, color: 0x38bdf8, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false
+        }));
+        halo.position.set(0, 0.55, 0); halo.scale.set(3.2, 3.2, 1);
+        g.add(halo);
+        aquaticGroup.add(g);
+
+        let light = null;
+        if (withPointLight) {
+          light = new THREE.PointLight(0x38bdf8, 0, 12.5, 1.55);
+          light.position.set(x, WATER_LEVEL + 0.55, z);
+          scene.add(light);
+        }
+        underwaterBlueLights.push({ light, halo, phase: rng() * Math.PI * 2 });
+      }
+
+      // Nenúfares en el lago
+      for (let i = 0; i < 24; i++) {
+        const ang = (i / 24) * Math.PI * 2 + rng() * 0.2;
+        const rad = ISLAND_RADIUS + 2.0 + rng() * (LAKE_RADIUS - ISLAND_RADIUS - 3.6);
+        const lx = LAKE_CENTER.x + Math.cos(ang) * rad, lz = LAKE_CENTER.z + Math.sin(ang) * rad;
+        if (isSwimWater(lx, lz)) addLilyPad(lx, lz, 0.34 + rng() * 0.28, rng() > 0.55);
+      }
+      // Juncos y algas en orillas del lago y río
+      for (let i = 0; i < 38; i++) {
+        const rx = i < 22
+          ? LAKE_CENTER.x + Math.cos((i / 22) * Math.PI * 2) * (LAKE_RADIUS - 1.1)
+          : BRIDGE_END_X + 1.5 + rng() * 26;
+        const rz = i < 22
+          ? LAKE_CENTER.z + Math.sin((i / 22) * Math.PI * 2) * (LAKE_RADIUS - 1.1)
+          : riverCenterZ(rx) + (rng() > 0.5 ? 1 : -1) * (RIVER_HALF_WIDTH - 0.55);
+        if (Math.hypot(rx - ISLAND_CENTER.x, rz - ISLAND_CENTER.z) < ISLAND_RADIUS + 1.2) continue;
+        if (isOnBridgeDeck(rx, rz)) continue;
+        addReedCluster(rx, rz, 3 + Math.floor(rng() * 3), 0.8 + rng() * 0.45);
+      }
+      // Plantas submarinas con luz dinámica azul a lo largo del río y lago
+      const blueSpots = [
+        [BRIDGE_END_X + 3.0, riverCenterZ(BRIDGE_END_X + 3.0), true],
+        [BRIDGE_END_X + 8.5, riverCenterZ(BRIDGE_END_X + 8.5), true],
+        [BRIDGE_END_X + 14.0, riverCenterZ(BRIDGE_END_X + 14.0), true],
+        [BRIDGE_END_X + 20.0, riverCenterZ(BRIDGE_END_X + 20.0), true],
+        [LAKE_CENTER.x + 8.2, LAKE_CENTER.z - 4.0, true],
+        [LAKE_CENTER.x - 8.5, LAKE_CENTER.z + 5.5, true],
+        [LAKE_CENTER.x + 2.0, LAKE_CENTER.z + 9.6, false],
+        [LAKE_CENTER.x - 6.0, LAKE_CENTER.z - 9.8, false]
+      ];
+      for (const [bx, bz, hasLight] of blueSpots) addUnderwaterBluePlant(bx, bz, hasLight);
+      scene.add(aquaticGroup);
+
+      // PATOS QUE NADAN SOLO EN EL AGUA (sin atravesar tierra)
+      const duckBodyMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 });
+      const duckHeadMat = new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.5 });
+      const duckBeakMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.5 });
+      const ducks = [];
+
+      function createDuckMesh() {
+        const g = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), duckBodyMat);
+        body.scale.set(0.85, 0.72, 1.35); body.position.set(0, 0.08, 0);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), duckHeadMat);
+        head.position.set(0, 0.25, 0.24);
+        const beak = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.16, 6), duckBeakMat);
+        beak.rotation.x = Math.PI * 0.5; beak.position.set(0, 0.23, 0.38);
+        g.add(body, head, beak);
+        return g;
+      }
+
+      const duckSpawnCoords = [
+        [LAKE_CENTER.x + 7.5, LAKE_CENTER.z - 2.0],
+        [LAKE_CENTER.x + 9.2, LAKE_CENTER.z + 2.2],
+        [LAKE_CENTER.x - 7.8, LAKE_CENTER.z - 3.5],
+        [LAKE_CENTER.x - 6.5, LAKE_CENTER.z + 6.8],
+        [BRIDGE_END_X + 4.2, riverCenterZ(BRIDGE_END_X + 4.2)],
+        [BRIDGE_END_X + 10.5, riverCenterZ(BRIDGE_END_X + 10.5)],
+        [BRIDGE_END_X + 16.2, riverCenterZ(BRIDGE_END_X + 16.2)],
+        [BRIDGE_END_X + 21.8, riverCenterZ(BRIDGE_END_X + 21.8)]
+      ];
+      for (let i = 0; i < duckSpawnCoords.length; i++) {
+        const [dx, dz] = duckSpawnCoords[i];
+        const mesh = createDuckMesh();
+        mesh.position.set(dx, WATER_LEVEL + 0.02, dz);
+        scene.add(mesh);
+        ducks.push({ mesh, x: dx, z: dz, heading: rng() * Math.PI * 2, speed: 0.72 + rng() * 0.35, phase: i * 1.4 });
+      }
+
+      // ANIMALES TERRESTRES (conejos, vacas, ovejas)
+      const landAnimals = [];
+      function createAnimalMesh(kind) {
+        const g = new THREE.Group();
+        if (kind === "cow") {
+          const mat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.85 });
+          const spotMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 });
+          const body = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.56, 1.15), mat); body.position.set(0, 0.62, 0);
+          const spot = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.34, 0.5), spotMat); spot.position.set(0, 0.7, 0.1);
+          const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.48), mat); head.position.set(0, 0.78, 0.76);
+          const legGeo = new THREE.BoxGeometry(0.14, 0.42, 0.14);
+          for (const lx of [-0.22, 0.22]) for (const lz of [-0.38, 0.38]) { const leg = new THREE.Mesh(legGeo, spotMat); leg.position.set(lx, 0.21, lz); g.add(leg); }
+          g.add(body, spot, head);
+        } else if (kind === "sheep") {
+          const woolMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.96 });
+          const faceMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.85 });
+          const body = new THREE.Mesh(new THREE.DodecahedronGeometry(0.42, 1), woolMat); body.scale.set(0.95, 0.82, 1.25); body.position.set(0, 0.48, 0);
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), faceMat); head.position.set(0, 0.58, 0.5);
+          const legGeo = new THREE.CylinderGeometry(0.05, 0.05, 0.3, 6);
+          for (const lx of [-0.16, 0.16]) for (const lz of [-0.24, 0.24]) { const leg = new THREE.Mesh(legGeo, faceMat); leg.position.set(lx, 0.15, lz); g.add(leg); }
+          g.add(body, head);
+        } else {
+          const furMat = new THREE.MeshStandardMaterial({ color: rng() > 0.5 ? 0xd6b494 : 0xe2e8f0, roughness: 0.9 });
+          const body = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 8), furMat); body.scale.set(0.85, 0.8, 1.25); body.position.set(0, 0.16, 0);
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), furMat); head.position.set(0, 0.26, 0.17);
+          const earGeo = new THREE.BoxGeometry(0.04, 0.18, 0.05);
+          const earL = new THREE.Mesh(earGeo, furMat); earL.position.set(-0.05, 0.4, 0.14); earL.rotation.x = -0.2;
+          const earR = new THREE.Mesh(earGeo, furMat); earR.position.set(0.05, 0.4, 0.14); earR.rotation.x = -0.2;
+          g.add(body, head, earL, earR);
+        }
+        return g;
+      }
+
+      const animalSpecs = [
+        ["cow", 14, 8], ["cow", 22, 12], ["cow", -26, 28],
+        ["sheep", 11, -18], ["sheep", 18, -22], ["sheep", -30, -14], ["sheep", 30, 6],
+        ["rabbit", 9, 4], ["rabbit", 16, -5], ["rabbit", -21, 16], ["rabbit", 25, -14], ["rabbit", 6, 18], ["rabbit", -24, -26]
+      ];
+      for (let i = 0; i < animalSpecs.length; i++) {
+        const [kind, ax, az] = animalSpecs[i];
+        const mesh = createAnimalMesh(kind);
+        const ay = getLandHeight(ax, az);
+        mesh.position.set(ax, ay, az);
+        scene.add(mesh);
+        landAnimals.push({ kind, mesh, x: ax, z: az, heading: rng() * Math.PI * 2, speed: kind === "rabbit" ? 1.35 : 0.52, phase: i * 1.1 });
+      }
 
       // Arbustos + luciérnagas + iluminación verde tenue nocturna
       const bushGroup = new THREE.Group(); const BUSH_SPOTS = [];
@@ -835,40 +998,16 @@
           if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
           if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
           const now = audioCtx.currentTime;
-          const notes = mode === "spawn"
-            ? [587.33, 880.0, 1174.66, 1567.98, 2093.0]
-            : [1567.98, 1174.66, 880.0, 587.33];
-
+          const notes = mode === "spawn" ? [587.33, 880.0, 1174.66, 1567.98, 2093.0] : [1567.98, 1174.66, 880.0, 587.33];
           notes.forEach((freq, idx) => {
-            const t = now + idx * (mode === "spawn" ? 0.14 : 0.075);
-            const dur = mode === "spawn" ? 1.35 : 0.7;
-
-            const osc = audioCtx.createOscillator();
-            const overtone = audioCtx.createOscillator();
-            const gain = audioCtx.createGain();
-            const overGain = audioCtx.createGain();
-
-            osc.type = "sine";
-            osc.frequency.setValueAtTime(freq, t);
-            overtone.type = "triangle";
-            overtone.frequency.setValueAtTime(freq * 2.0, t);
-
+            const t = now + idx * (mode === "spawn" ? 0.14 : 0.075), dur = mode === "spawn" ? 1.35 : 0.7;
+            const osc = audioCtx.createOscillator(), overtone = audioCtx.createOscillator(), gain = audioCtx.createGain(), overGain = audioCtx.createGain();
+            osc.type = "sine"; osc.frequency.setValueAtTime(freq, t); overtone.type = "triangle"; overtone.frequency.setValueAtTime(freq * 2.0, t);
             const peak = mode === "spawn" ? 0.045 : 0.032;
-            gain.gain.setValueAtTime(0.0001, t);
-            gain.gain.exponentialRampToValueAtTime(peak, t + 0.02);
-            gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-
-            overGain.gain.setValueAtTime(0.0001, t);
-            overGain.gain.exponentialRampToValueAtTime(peak * 0.35, t + 0.015);
-            overGain.gain.exponentialRampToValueAtTime(0.0001, t + dur * 0.55);
-
-            osc.connect(gain);
-            overtone.connect(overGain);
-            gain.connect(audioCtx.destination);
-            overGain.connect(audioCtx.destination);
-
-            osc.start(t); overtone.start(t);
-            osc.stop(t + dur + 0.05); overtone.stop(t + dur + 0.05);
+            gain.gain.setValueAtTime(0.0001, t); gain.gain.exponentialRampToValueAtTime(peak, t + 0.02); gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+            overGain.gain.setValueAtTime(0.0001, t); overGain.gain.exponentialRampToValueAtTime(peak * 0.35, t + 0.015); overGain.gain.exponentialRampToValueAtTime(0.0001, t + dur * 0.55);
+            osc.connect(gain); overtone.connect(overGain); gain.connect(audioCtx.destination); overGain.connect(audioCtx.destination);
+            osc.start(t); overtone.start(t); osc.stop(t + dur + 0.05); overtone.stop(t + dur + 0.05);
           });
         } catch (_) {}
       }
@@ -897,86 +1036,83 @@
         return true;
       }
 
-      function cancelOtherZoomsForNpc() {
-        inspecting = false;
-        starCard.classList.remove("show");
-        followMeteor = false;
-        followMeteorBtn.classList.remove("primary");
-      }
-
-      function enterSwing() {
-        seatedOnSwing = true; swingReturnTime = 0; swingSitBtn.style.display = "none"; swingLeaveBtn.style.display = "inline-flex";
-        cancelOtherZoomsForNpc();
-        npcAnimDir = 1;
-        focusNpcSpawn = true;
-        focusNpcDespawn = false;
-        if (npcGroup) npcGroup.visible = true;
-        playCrystalSound("spawn");
-      }
-      function leaveSwing() {
-        seatedOnSwing = false; swingReturnTime = 0; swingSitBtn.style.display = "inline-flex"; swingLeaveBtn.style.display = "none";
-        cancelOtherZoomsForNpc();
-        npcAnimDir = -1;
-        focusNpcSpawn = false;
-        focusNpcDespawn = true;
-        targetFov = 36;
-        px = ISLAND_CENTER.x + 2.8; pz = ISLAND_CENTER.z - 1.2;
-        playCrystalSound("despawn");
-      }
+      function cancelOtherZoomsForNpc() { inspecting = false; starCard.classList.remove("show"); followMeteor = false; followMeteorBtn.classList.remove("primary"); }
+      function enterSwing() { seatedOnSwing = true; swingReturnTime = 0; swingSitBtn.style.display = "none"; swingLeaveBtn.style.display = "inline-flex"; cancelOtherZoomsForNpc(); npcAnimDir = 1; focusNpcSpawn = true; focusNpcDespawn = false; if (npcGroup) npcGroup.visible = true; playCrystalSound("spawn"); }
+      function leaveSwing() { seatedOnSwing = false; swingReturnTime = 0; swingSitBtn.style.display = "inline-flex"; swingLeaveBtn.style.display = "none"; cancelOtherZoomsForNpc(); npcAnimDir = -1; focusNpcSpawn = false; focusNpcDespawn = true; targetFov = 36; px = ISLAND_CENTER.x + 2.8; pz = ISLAND_CENTER.z - 1.2; playCrystalSound("despawn"); }
 
       function updateConstellationNpc(dt) {
         if (!npcGroup || !npcStarPoints || !npcLineSegments) return;
         if (npcAnimDir !== 0) {
           const speed = npcAnimDir === 1 ? 0.38 : 1.15;
           npcAnimProgress += npcAnimDir * speed * dt;
-          if (npcAnimProgress >= 1) {
-            npcAnimProgress = 1; npcAnimDir = 0;
-            if (focusNpcSpawn) { focusNpcSpawn = false; if (started) starBar.classList.add("show"); }
-          } else if (npcAnimProgress <= 0) {
-            npcAnimProgress = 0; npcAnimDir = 0; npcGroup.visible = false;
-            if (focusNpcDespawn) { focusNpcDespawn = false; targetFov = 65; if (started) starBar.classList.add("show"); }
-          }
+          if (npcAnimProgress >= 1) { npcAnimProgress = 1; npcAnimDir = 0; if (focusNpcSpawn) { focusNpcSpawn = false; if (started) starBar.classList.add("show"); } }
+          else if (npcAnimProgress <= 0) { npcAnimProgress = 0; npcAnimDir = 0; npcGroup.visible = false; if (focusNpcDespawn) { focusNpcDespawn = false; targetFov = 65; if (started) starBar.classList.add("show"); } }
         }
         if (!npcGroup.visible) return;
-
-        const t = npcAnimProgress;
-        const ease = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-        const lineT = Math.max(0, Math.min(1, (t - 0.25) / 0.75));
-        const breathe = Math.sin(worldTime * 2.2) * 0.012;
-
+        const t = npcAnimProgress, ease = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2, lineT = Math.max(0, Math.min(1, (t - 0.25) / 0.75)), breathe = Math.sin(worldTime * 2.2) * 0.012;
         const pAttr = npcStarPoints.geometry.attributes.position;
         for (let i = 0; i < npcNodes.length; i++) {
-          const [bx, by, bz] = npcNodes[i];
-          const sc = npcScatterOffsets[i];
-          const spread = (1 - ease);
-          const nx = bx + sc.x * spread;
-          const ny = by + sc.y * spread + (i >= 3 ? breathe : breathe * 0.7);
-          const nz = bz + sc.z * spread;
+          const [bx, by, bz] = npcNodes[i], sc = npcScatterOffsets[i], spread = 1 - ease;
+          const nx = bx + sc.x * spread, ny = by + sc.y * spread + (i >= 3 ? breathe : breathe * 0.7), nz = bz + sc.z * spread;
           pAttr.setXYZ(i, nx, ny, nz);
-
           const sp = npcGlowSprites[i];
-          if (sp) {
-            sp.position.set(nx, ny, nz);
-            const pulse = 0.88 + 0.14 * Math.sin(worldTime * 3.0 + i * 0.8);
-            const baseScale = i === 0 || i === 6 ? 0.15 : 0.11;
-            sp.scale.setScalar(baseScale * pulse * (0.5 + 0.5 * t));
-            sp.material.opacity = t * 0.34;
-          }
+          if (sp) { sp.position.set(nx, ny, nz); sp.scale.setScalar((i === 0 || i === 6 ? 0.15 : 0.11) * (0.88 + 0.14 * Math.sin(worldTime * 3.0 + i * 0.8)) * (0.5 + 0.5 * t)); sp.material.opacity = t * 0.34; }
         }
-        pAttr.needsUpdate = true;
-        npcStarPoints.material.opacity = Math.min(0.92, t * 0.95);
-
+        pAttr.needsUpdate = true; npcStarPoints.material.opacity = Math.min(0.92, t * 0.95);
         const lAttr = npcLineSegments.geometry.attributes.position;
         for (let e = 0; e < npcEdges.length; e++) {
-          const [a, b] = npcEdges[e];
-          const ax = pAttr.getX(a), ay = pAttr.getY(a), az = pAttr.getZ(a);
-          const bx = pAttr.getX(b), by = pAttr.getY(b), bz = pAttr.getZ(b);
+          const [a, b] = npcEdges[e], ax = pAttr.getX(a), ay = pAttr.getY(a), az = pAttr.getZ(a), bx = pAttr.getX(b), by = pAttr.getY(b), bz = pAttr.getZ(b);
           const edgeProg = Math.max(0, Math.min(1, lineT * 1.35 - (e / npcEdges.length) * 0.35));
-          lAttr.setXYZ(e * 2 + 0, ax, ay, az);
-          lAttr.setXYZ(e * 2 + 1, ax + (bx - ax) * edgeProg, ay + (by - ay) * edgeProg, az + (bz - az) * edgeProg);
+          lAttr.setXYZ(e * 2 + 0, ax, ay, az); lAttr.setXYZ(e * 2 + 1, ax + (bx - ax) * edgeProg, ay + (by - ay) * edgeProg, az + (bz - az) * edgeProg);
         }
-        lAttr.needsUpdate = true;
-        npcLineSegments.material.opacity = lineT * 0.58;
+        lAttr.needsUpdate = true; npcLineSegments.material.opacity = lineT * 0.58;
+      }
+
+      function updateWildlife(dt, nightFactor) {
+        // Plantas acuáticas y luz azul submarina solo perceptible de noche
+        for (const r of animatedReeds) r.mesh.rotation.z = Math.sin(worldTime * 1.6 + r.phase) * r.amp;
+        subBlueMat.emissiveIntensity = 0.04 + nightFactor * 1.85;
+        for (const ul of underwaterBlueLights) {
+          const pulse = 0.72 + 0.28 * Math.sin(worldTime * 2.3 + ul.phase);
+          if (ul.light) ul.light.intensity = nightFactor * 4.4 * pulse;
+          ul.halo.material.opacity = nightFactor * 0.55 * pulse;
+        }
+
+        // Patos estrictamente en el agua
+        for (let i = 0; i < ducks.length; i++) {
+          const d = ducks[i];
+          const nx = d.x + Math.sin(d.heading) * d.speed * dt;
+          const nz = d.z + Math.cos(d.heading) * d.speed * dt;
+          let blocked = !isSwimWater(nx, nz);
+          for (let j = 0; j < ducks.length; j++) {
+            if (i !== j && Math.hypot(nx - ducks[j].x, nz - ducks[j].z) < 0.85) { blocked = true; break; }
+          }
+          if (blocked) {
+            d.heading = wrapAngle(d.heading + 1.15 + (i % 2 === 0 ? 0.35 : -0.35));
+          } else {
+            d.x = nx; d.z = nz;
+            d.heading = wrapAngle(d.heading + Math.sin(worldTime * 0.45 + d.phase) * 0.14 * dt);
+          }
+          d.mesh.position.set(d.x, WATER_LEVEL + 0.02 + Math.sin(worldTime * 3.0 + d.phase) * 0.025, d.z);
+          d.mesh.rotation.y = d.heading;
+          d.mesh.rotation.z = Math.sin(worldTime * 4.2 + d.phase) * 0.06;
+        }
+
+        // Animales terrestres
+        for (const a of landAnimals) {
+          const nx = a.x + Math.sin(a.heading) * a.speed * dt;
+          const nz = a.z + Math.cos(a.heading) * a.speed * dt;
+          if (!canWalkTo(nx, nz)) {
+            a.heading = wrapAngle(a.heading + 1.6);
+          } else {
+            a.x = nx; a.z = nz;
+            a.heading = wrapAngle(a.heading + Math.cos(worldTime * 0.35 + a.phase) * 0.18 * dt);
+          }
+          const ay = getLandHeight(a.x, a.z);
+          const hop = a.kind === "rabbit" ? Math.abs(Math.sin(worldTime * 7.5 + a.phase)) * 0.12 : Math.abs(Math.sin(worldTime * 4.2 + a.phase)) * 0.03;
+          a.mesh.position.set(a.x, ay + hop, a.z);
+          a.mesh.rotation.y = a.heading;
+        }
       }
 
       function openStar(idx) {
@@ -1021,24 +1157,14 @@
               const nx = strafe / Math.max(1, mag), nz = forward / Math.max(1, mag);
               const fwdX = Math.sin(yaw), fwdZ = Math.cos(yaw), rightX = -Math.cos(yaw), rightZ = Math.sin(yaw);
               const nextX = px + (fwdX * nz + rightX * nx) * 0.11, nextZ = pz + (fwdZ * nz + rightZ * nx) * 0.11;
-              const movedX = canWalkTo(nextX, pz);
-              const movedZ = canWalkTo(px, nextZ);
-              if (movedX) px = nextX;
-              if (movedZ) pz = nextZ;
-              if (movedX || movedZ) {
-                walkBobAmount += (1 - walkBobAmount) * 0.14;
-                walkBobPhase += dt * 7.2;
-              } else {
-                walkBobAmount *= 0.85;
-              }
-            } else {
-              walkBobAmount *= 0.85;
-            }
+              const movedX = canWalkTo(nextX, pz), movedZ = canWalkTo(px, nextZ);
+              if (movedX) px = nextX; if (movedZ) pz = nextZ;
+              if (movedX || movedZ) { walkBobAmount += (1 - walkBobAmount) * 0.14; walkBobPhase += dt * 7.2; } else walkBobAmount *= 0.85;
+            } else walkBobAmount *= 0.85;
           } else {
             walkBobAmount *= 0.8;
             const pump = Math.max(-1, Math.min(1, forward));
-            swingVel += (-pump * 1.45 - swingAngle * 4.2) * dt;
-            swingVel *= 0.965;
+            swingVel += (-pump * 1.45 - swingAngle * 4.2) * dt; swingVel *= 0.965;
             swingAngle = Math.max(-0.62, Math.min(0.62, swingAngle + swingVel * dt));
           }
 
@@ -1061,17 +1187,11 @@
         }
 
         if (!seatedOnSwing && (Math.abs(swingAngle) > 0.002 || Math.abs(swingVel) > 0.002)) {
-          swingReturnTime += dt;
-          const damping = Math.min(0.992, 0.94 + swingReturnTime * 0.025);
-          swingVel += (-swingAngle * 7.8) * dt;
-          swingVel *= damping;
-          swingAngle += swingVel * dt;
+          swingReturnTime += dt; const damping = Math.min(0.992, 0.94 + swingReturnTime * 0.025);
+          swingVel += (-swingAngle * 7.8) * dt; swingVel *= damping; swingAngle += swingVel * dt;
           if (Math.abs(swingAngle) < 0.0025 && Math.abs(swingVel) < 0.004) { swingAngle = 0; swingVel = 0; swingReturnTime = 0; }
         }
-        if (swingPivot) {
-          swingPivot.rotation.x = swingAngle;
-          swingPivot.getWorldPosition(swingWorldAnchor);
-        }
+        if (swingPivot) { swingPivot.rotation.x = swingAngle; swingPivot.getWorldPosition(swingWorldAnchor); }
 
         updateConstellationNpc(dt);
 
@@ -1088,6 +1208,7 @@
         const sunElev = Math.sin(sunAngle), dayFactor = smoothstep(-0.18, 0.32, sunElev);
         const sunsetFactor = Math.max(0, 1 - Math.abs(sunElev) / 0.36) * smoothstep(-0.32, -0.02, sunElev), nightFactor = 1 - dayFactor;
 
+        updateWildlife(dt, nightFactor);
         syncLeafColors(season, nightFactor);
 
         const wPos = waterGeo.attributes.position, wt = worldTime * 1.9;
@@ -1160,15 +1281,9 @@
         camera.position.set(camX, camY, camZ);
 
         if ((focusNpcSpawn || focusNpcDespawn) && npcGroup) {
-          npcWorldCenter.set(0, 0.36, 0.02);
-          npcGroup.localToWorld(npcWorldCenter);
-          aimAtWorldPos(npcWorldCenter);
-          starBar.classList.remove("show");
-        } else if (followMeteor && meteorState === "active") {
-          aimAtWorldPos(meteorGroup.position);
-        } else if (inspecting) {
-          aimAtWorldPos(specialStarMeshes[selectedStar].position);
-        }
+          npcWorldCenter.set(0, 0.36, 0.02); npcGroup.localToWorld(npcWorldCenter); aimAtWorldPos(npcWorldCenter); starBar.classList.remove("show");
+        } else if (followMeteor && meteorState === "active") aimAtWorldPos(meteorGroup.position);
+        else if (inspecting) aimAtWorldPos(specialStarMeshes[selectedStar].position);
 
         yaw += wrapAngle(targetYaw - yaw) * 0.12; pitch += (targetPitch - pitch) * 0.12;
         const bobRoll = Math.sin(walkBobPhase * 0.5) * 0.012 * walkBobAmount;
@@ -1216,8 +1331,7 @@
         if (hits.length > 0) openStar(hits[0].object.userData.starIdx);
       });
 
-      swingSitBtn.addEventListener("click", enterSwing);
-      swingLeaveBtn.addEventListener("click", leaveSwing);
+      swingSitBtn.addEventListener("click", enterSwing); swingLeaveBtn.addEventListener("click", leaveSwing);
       enterBtn.addEventListener("click", () => { started = true; intro.classList.add("gone"); joyWrap.classList.add("show"); starBar.classList.add("show"); chime(523.25, 0.7); });
       followMeteorBtn.addEventListener("click", () => { if (meteorState !== "active" || focusNpcSpawn || focusNpcDespawn) return; followMeteor = !followMeteor; targetFov = followMeteor ? 36 : 65; followMeteorBtn.classList.toggle("primary", followMeteor); });
       viewStarBtn.addEventListener("click", () => { if (focusNpcSpawn || focusNpcDespawn) return; let best = 0, dMin = Infinity; SPECIAL_STARS.forEach((s, i) => { const d = Math.hypot(wrapAngle(s.yaw - yaw), s.pitch - pitch); if (d < dMin) { dMin = d; best = i; } }); openStar(best); });
