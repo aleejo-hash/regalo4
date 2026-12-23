@@ -464,30 +464,30 @@
       let swingWing = null;
       const swingWorldAnchor = new THREE.Vector3();
 
-      // NPC Constelación 3D sentado a tu lado (anclado al asiento sin flotar)
+      // NPC Constelación 3D sentado a tu lado (trasero apoyado en la tabla)
       let npcGroup = null;
       let npcStarPoints = null;
       let npcLineSegments = null;
       let npcGlowSprites = [];
       const npcNodes = [
-        [0.0, 0.94, -0.06],   // 0: coronilla
-        [-0.09, 0.84, -0.05], // 1: cabeza izq
-        [0.09, 0.84, -0.05],  // 2: cabeza der
-        [0.0, 0.76, -0.06],   // 3: cuello
-        [-0.20, 0.69, -0.07], // 4: hombro izq
-        [0.20, 0.69, -0.07],  // 5: hombro der
-        [0.0, 0.67, -0.05],   // 6: pecho centro
-        [0.0, 0.44, -0.08],   // 7: cintura
-        [-0.12, 0.34, -0.09], // 8: cadera izq
-        [0.12, 0.34, -0.09],  // 9: cadera der
-        [-0.27, 0.47, 0.06],  // 10: codo izq
-        [-0.19, 0.35, 0.18],  // 11: mano izq
-        [0.27, 0.47, 0.06],   // 12: codo der
-        [0.19, 0.35, 0.18],   // 13: mano der
-        [-0.13, 0.27, 0.19],  // 14: rodilla izq
-        [0.13, 0.27, 0.19],   // 15: rodilla der
-        [-0.13, 0.01, 0.20],  // 16: tobillo izq
-        [0.13, 0.01, 0.20]    // 17: tobillo der
+        [0.0, 0.72, -0.06],   // 0: coronilla
+        [-0.08, 0.63, -0.05], // 1: cabeza izq
+        [0.08, 0.63, -0.05],  // 2: cabeza der
+        [0.0, 0.56, -0.06],   // 3: cuello
+        [-0.18, 0.50, -0.07], // 4: hombro izq
+        [0.18, 0.50, -0.07],  // 5: hombro der
+        [0.0, 0.48, -0.05],   // 6: pecho centro
+        [0.0, 0.27, -0.08],   // 7: cintura
+        [-0.11, 0.14, -0.08], // 8: cadera izq
+        [0.11, 0.14, -0.08],  // 9: cadera der
+        [-0.24, 0.30, 0.05],  // 10: codo izq
+        [-0.17, 0.19, 0.16],  // 11: mano izq
+        [0.24, 0.30, 0.05],   // 12: codo der
+        [0.17, 0.19, 0.16],   // 13: mano der
+        [-0.12, 0.11, 0.18],  // 14: rodilla izq
+        [0.12, 0.11, 0.18],   // 15: rodilla der
+        [-0.12, -0.08, 0.19], // 16: tobillo izq
+        [0.12, -0.08, 0.19]   // 17: tobillo der
       ];
       const npcEdges = [
         [0,1],[0,2],[1,2],[1,3],[2,3],
@@ -498,16 +498,18 @@
       ];
       const npcScatterOffsets = npcNodes.map((_, i) => {
         const a = i * 2.39996;
-        const r = 0.42 + (i % 3) * 0.16;
-        return new THREE.Vector3(Math.cos(a) * r, (Math.sin(a * 1.7) * 0.45) + 0.18, Math.sin(a) * r);
+        const r = 0.38 + (i % 3) * 0.14;
+        return new THREE.Vector3(Math.cos(a) * r, (Math.sin(a * 1.7) * 0.35) + 0.12, Math.sin(a) * r);
       });
       let npcAnimProgress = 0; // 0 = oculto, 1 = constelación completa
       let npcAnimDir = 0;      // 1 = apareciendo, -1 = desapareciendo, 0 = quieto
+      let focusNpcAnim = false;
+      const npcWorldCenter = new THREE.Vector3();
 
       function buildConstellationNpc(seatY) {
         npcGroup = new THREE.Group();
-        // Sentado en la mitad derecha de la banca, apoyado sobre la superficie superior del asiento
-        npcGroup.position.set(0.28, seatY + 0.055, -0.02);
+        // Apoyado directo en la superficie superior del asiento (seatY + 0.055)
+        npcGroup.position.set(0.28, seatY - 0.04, -0.02);
         npcGroup.visible = false;
 
         const nodeCount = npcNodes.length;
@@ -530,7 +532,6 @@
         npcStarPoints = new THREE.Points(ptsGeo, ptsMat);
         npcGroup.add(npcStarPoints);
 
-        // Halos suaves (sin aditivo quemado) para mantener legible la silueta humana
         npcGlowSprites = npcNodes.map(([x, y, z], i) => {
           const sp = new THREE.Sprite(new THREE.SpriteMaterial({
             map: npcStarTex,
@@ -540,7 +541,7 @@
             depthWrite: false
           }));
           sp.position.set(x, y, z);
-          const s = i === 0 || i === 6 ? 0.16 : 0.12;
+          const s = i === 0 || i === 6 ? 0.15 : 0.11;
           sp.scale.set(s, s, 1);
           npcGroup.add(sp);
           return sp;
@@ -851,20 +852,29 @@
         return true;
       }
 
+      function cancelOtherZoomsForNpc() {
+        inspecting = false;
+        starCard.classList.remove("show");
+        followMeteor = false;
+        followMeteorBtn.classList.remove("primary");
+      }
+
       function enterSwing() {
         seatedOnSwing = true; swingReturnTime = 0; swingSitBtn.style.display = "none"; swingLeaveBtn.style.display = "inline-flex";
+        cancelOtherZoomsForNpc();
         npcAnimDir = 1;
+        focusNpcAnim = true;
+        targetFov = 36;
         if (npcGroup) npcGroup.visible = true;
-        if (swingWing) {
-          const forwardDir = new THREE.Vector3(0, 0, 1).applyQuaternion(swingWing.getWorldQuaternion(new THREE.Quaternion()));
-          targetYaw = Math.atan2(forwardDir.x, forwardDir.z);
-        }
         chime(587.33, 0.5);
         chime(783.99, 0.85);
       }
       function leaveSwing() {
         seatedOnSwing = false; swingReturnTime = 0; swingSitBtn.style.display = "inline-flex"; swingLeaveBtn.style.display = "none";
+        cancelOtherZoomsForNpc();
         npcAnimDir = -1;
+        focusNpcAnim = true;
+        targetFov = 36;
         px = ISLAND_CENTER.x + 2.8; pz = ISLAND_CENTER.z - 1.2;
         chime(523.25, 0.35);
         chime(392.0, 0.55);
@@ -875,8 +885,13 @@
         if (npcAnimDir !== 0) {
           const speed = npcAnimDir === 1 ? 0.95 : 1.15;
           npcAnimProgress += npcAnimDir * speed * dt;
-          if (npcAnimProgress >= 1) { npcAnimProgress = 1; npcAnimDir = 0; }
-          else if (npcAnimProgress <= 0) { npcAnimProgress = 0; npcAnimDir = 0; npcGroup.visible = false; }
+          if (npcAnimProgress >= 1) {
+            npcAnimProgress = 1; npcAnimDir = 0;
+            if (focusNpcAnim) { focusNpcAnim = false; targetFov = 65; if (started) starBar.classList.add("show"); }
+          } else if (npcAnimProgress <= 0) {
+            npcAnimProgress = 0; npcAnimDir = 0; npcGroup.visible = false;
+            if (focusNpcAnim) { focusNpcAnim = false; targetFov = 65; if (started) starBar.classList.add("show"); }
+          }
         }
         if (!npcGroup.visible) return;
 
@@ -921,19 +936,22 @@
       }
 
       function openStar(idx) {
+        if (focusNpcAnim) return;
         followMeteor = false; followMeteorBtn.classList.remove("primary");
         selectedStar = (idx + SPECIAL_STARS.length) % SPECIAL_STARS.length; const s = SPECIAL_STARS[selectedStar];
         inspecting = true; targetFov = 32; aimAtWorldPos(specialStarMeshes[selectedStar].position);
         starTag.textContent = `${selectedStar + 1} / ${SPECIAL_STARS.length}`; starTitle.textContent = s.title; starMsg.textContent = s.msg;
         starCard.classList.add("show"); starBar.classList.remove("show"); chime(440 + (selectedStar % 6) * 70, 0.7);
       }
-      function closeStar() { inspecting = false; if (!followMeteor) targetFov = 65; starCard.classList.remove("show"); if (started) starBar.classList.add("show"); }
-      function triggerMeteorEvent() { closeStar(); meteorState = "warning"; meteorTimer = 2.4; meteorAlert.classList.add("show"); }
+      function closeStar() { inspecting = false; if (!followMeteor && !focusNpcAnim) targetFov = 65; starCard.classList.remove("show"); if (started && !focusNpcAnim) starBar.classList.add("show"); }
+      function triggerMeteorEvent() { if (focusNpcAnim) return; closeStar(); meteorState = "warning"; meteorTimer = 2.4; meteorAlert.classList.add("show"); }
       function startMeteorFlight() {
         meteorAlert.classList.remove("show"); meteorState = "active"; meteorTimer = 6.4;
-        mYaw = wrapAngle(yaw - 0.55); mPitch = 0.78; followMeteor = true; meteorGroup.visible = true;
+        mYaw = wrapAngle(yaw - 0.55); mPitch = 0.78; meteorGroup.visible = true;
         meteorBanner.textContent = `✦ ${METEOR_EVENTS[meteorMsgIdx++ % METEOR_EVENTS.length]}`; meteorBanner.classList.add("show");
-        followMeteorBtn.style.display = "inline-flex"; followMeteorBtn.classList.add("primary"); chime(880, 1.1);
+        followMeteorBtn.style.display = "inline-flex";
+        if (!focusNpcAnim) { followMeteor = true; followMeteorBtn.classList.add("primary"); }
+        chime(880, 1.1);
       }
       function formatMMSS(sec) { const s = Math.max(0, Math.ceil(sec)); return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`; }
 
@@ -980,7 +998,7 @@
               trailSegs.forEach((seg, i) => { seg.rotation.z = worldTime * 4 + i; });
               if (meteorTimer <= 0) {
                 meteorState = "idle"; meteorGroup.visible = false; meteorBanner.classList.remove("show"); followMeteorBtn.style.display = "none";
-                if (followMeteor) { followMeteor = false; targetFov = 65; }
+                if (followMeteor) { followMeteor = false; if (!focusNpcAnim) targetFov = 65; }
                 meteorCooldown = 44 + Math.random() * 44;
               }
             }
@@ -1082,8 +1100,16 @@
         }
         camera.position.set(camX, camY, camZ);
 
-        if (followMeteor && meteorState === "active") aimAtWorldPos(meteorGroup.position);
-        if (inspecting) aimAtWorldPos(specialStarMeshes[selectedStar].position);
+        if (focusNpcAnim && npcGroup) {
+          npcWorldCenter.set(0, 0.36, 0.02);
+          npcGroup.localToWorld(npcWorldCenter);
+          aimAtWorldPos(npcWorldCenter);
+          starBar.classList.remove("show");
+        } else if (followMeteor && meteorState === "active") {
+          aimAtWorldPos(meteorGroup.position);
+        } else if (inspecting) {
+          aimAtWorldPos(specialStarMeshes[selectedStar].position);
+        }
 
         yaw += wrapAngle(targetYaw - yaw) * 0.12; pitch += (targetPitch - pitch) * 0.12;
         camera.lookAt(camX + Math.cos(pitch) * Math.sin(yaw) * 10, camY + Math.sin(pitch) * 10, camZ + Math.cos(pitch) * Math.cos(yaw) * 10);
@@ -1110,19 +1136,19 @@
       window.addEventListener("keyup", e => { keys[e.code] = false; if (e.key) keys[e.key.toLowerCase()] = false; });
 
       renderer.domElement.addEventListener("pointerdown", e => {
-        if (!started || inspecting) return;
+        if (!started || inspecting || focusNpcAnim) return;
         dragging = true; moved = false; lastX = e.clientX; lastY = e.clientY;
         if (followMeteor) { followMeteor = false; followMeteorBtn.classList.remove("primary"); targetYaw = yaw; targetPitch = pitch; }
       });
       window.addEventListener("pointermove", e => {
-        if (!dragging || inspecting) return;
+        if (!dragging || inspecting || focusNpcAnim) return;
         const dx = e.clientX - lastX, dy = e.clientY - lastY;
         if (Math.hypot(dx, dy) > 5) moved = true;
         lastX = e.clientX; lastY = e.clientY;
         targetYaw = wrapAngle(targetYaw - dx * 0.0055); targetPitch = Math.max(-0.35, Math.min(1.22, targetPitch + dy * 0.0045));
       });
       window.addEventListener("pointerup", e => {
-        if (!dragging) return; dragging = false; if (moved || inspecting) return;
+        if (!dragging) return; dragging = false; if (moved || inspecting || focusNpcAnim) return;
         const rect = renderer.domElement.getBoundingClientRect();
         pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1; pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
         raycaster.setFromCamera(pointerNDC, camera); const hits = raycaster.intersectObjects(pickableStars, false);
@@ -1132,8 +1158,8 @@
       swingSitBtn.addEventListener("click", enterSwing);
       swingLeaveBtn.addEventListener("click", leaveSwing);
       enterBtn.addEventListener("click", () => { started = true; intro.classList.add("gone"); joyWrap.classList.add("show"); starBar.classList.add("show"); chime(523.25, 0.7); });
-      followMeteorBtn.addEventListener("click", () => { if (meteorState !== "active") return; followMeteor = !followMeteor; targetFov = followMeteor ? 36 : 65; followMeteorBtn.classList.toggle("primary", followMeteor); });
-      viewStarBtn.addEventListener("click", () => { let best = 0, dMin = Infinity; SPECIAL_STARS.forEach((s, i) => { const d = Math.hypot(wrapAngle(s.yaw - yaw), s.pitch - pitch); if (d < dMin) { dMin = d; best = i; } }); openStar(best); });
+      followMeteorBtn.addEventListener("click", () => { if (meteorState !== "active" || focusNpcAnim) return; followMeteor = !followMeteor; targetFov = followMeteor ? 36 : 65; followMeteorBtn.classList.toggle("primary", followMeteor); });
+      viewStarBtn.addEventListener("click", () => { if (focusNpcAnim) return; let best = 0, dMin = Infinity; SPECIAL_STARS.forEach((s, i) => { const d = Math.hypot(wrapAngle(s.yaw - yaw), s.pitch - pitch); if (d < dMin) { dMin = d; best = i; } }); openStar(best); });
       prevStarBtn.addEventListener("click", () => openStar(selectedStar - 1)); nextStarBtn.addEventListener("click", () => openStar(selectedStar + 1)); closeStarBtn.addEventListener("click", closeStar);
       soundBtn.addEventListener("click", () => { soundOn = !soundOn; soundBtn.textContent = soundOn ? "🔊" : "🔇"; if (soundOn) chime(659.25, 0.3); });
 
