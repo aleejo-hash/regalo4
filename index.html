@@ -111,10 +111,10 @@
       const DOME_RADIUS = 48, GROUND_Y = 0;
 
       const SEASONS = [
-        { name: "Primavera", accent: "#f472b6", accent2: "#fbcfe8", panel: "rgba(33,14,29,0.8)", border: "rgba(249,168,212,0.38)", grass: 0x4b8f56, rib: 0xffd6e7, skyNight: 0x0b0718, skyDay: 0x6ea8d6 },
-        { name: "Verano", accent: "#38bdf8", accent2: "#fde68a", panel: "rgba(10,26,38,0.8)", border: "rgba(125,211,252,0.38)", grass: 0x3a7d44, rib: 0xbae6fd, skyNight: 0x060c1d, skyDay: 0x3b8fd1 },
-        { name: "Otoño", accent: "#fb923c", accent2: "#fde68a", panel: "rgba(36,17,11,0.82)", border: "rgba(253,186,116,0.38)", grass: 0x8a6035, rib: 0xfed7aa, skyNight: 0x140814, skyDay: 0xc28a6b },
-        { name: "Invierno", accent: "#93c5fd", accent2: "#e0f2fe", panel: "rgba(11,20,38,0.82)", border: "rgba(186,230,253,0.38)", grass: 0xd0e0eb, rib: 0xe0f2fe, skyNight: 0x050a18, skyDay: 0x8fb2d4 }
+        { name: "Primavera", accent: "#f472b6", accent2: "#fbcfe8", panel: "rgba(33,14,29,0.8)", border: "rgba(249,168,212,0.38)", grass: 0x4b8f56, rib: 0xffd6e7, skyNight: 0x0b0718, skyDay: 0x6ea8d6, cloudDay: 0xfff5f9, cloudNight: 0x2a2342, moonGlow: 0xdbeafe },
+        { name: "Verano", accent: "#38bdf8", accent2: "#fde68a", panel: "rgba(10,26,38,0.8)", border: "rgba(125,211,252,0.38)", grass: 0x3a7d44, rib: 0xbae6fd, skyNight: 0x060c1d, skyDay: 0x3b8fd1, cloudDay: 0xf8fafc, cloudNight: 0x1d2d4a, moonGlow: 0xbae6fd },
+        { name: "Otoño", accent: "#fb923c", accent2: "#fde68a", panel: "rgba(36,17,11,0.82)", border: "rgba(253,186,116,0.38)", grass: 0x8a6035, rib: 0xfed7aa, skyNight: 0x140814, skyDay: 0xc28a6b, cloudDay: 0xffedd5, cloudNight: 0x382034, moonGlow: 0xfde68a },
+        { name: "Invierno", accent: "#93c5fd", accent2: "#e0f2fe", panel: "rgba(11,20,38,0.82)", border: "rgba(186,230,253,0.38)", grass: 0xd0e0eb, rib: 0xe0f2fe, skyNight: 0x050a18, skyDay: 0x8fb2d4, cloudDay: 0xf1f5f9, cloudNight: 0x223354, moonGlow: 0xe0f2fe }
       ];
 
       const SPECIAL_STARS = [
@@ -147,7 +147,36 @@
         g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
         return new THREE.CanvasTexture(c);
       }
+
+      function makeMoonTexture() {
+        const c = document.createElement("canvas"); c.width = 256; c.height = 256;
+        const g = c.getContext("2d");
+        const grad = g.createRadialGradient(96, 92, 14, 128, 128, 126);
+        grad.addColorStop(0, "#ffffff");
+        grad.addColorStop(0.65, "#e6eef8");
+        grad.addColorStop(1, "#b8c7dc");
+        g.fillStyle = grad;
+        g.fillRect(0, 0, 256, 256);
+
+        const craters = [
+          [72, 84, 22, 0.14], [156, 70, 14, 0.12], [174, 148, 28, 0.15],
+          [110, 166, 19, 0.11], [62, 152, 12, 0.1], [130, 115, 9, 0.09],
+          [202, 108, 11, 0.1]
+        ];
+        for (const [x, y, r, alpha] of craters) {
+          const cg = g.createRadialGradient(x - r * 0.2, y - r * 0.2, r * 0.1, x, y, r);
+          cg.addColorStop(0, `rgba(110, 126, 152, ${alpha})`);
+          cg.addColorStop(0.75, `rgba(148, 163, 184, ${alpha * 0.55})`);
+          cg.addColorStop(1, "rgba(255, 255, 255, 0)");
+          g.fillStyle = cg;
+          g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+        }
+        return new THREE.CanvasTexture(c);
+      }
+
       const glowTex = makeGlowTexture("rgba(255,255,255,1)", "rgba(253,230,138,0.45)");
+      const sunHaloTex = makeGlowTexture("rgba(255,248,220,0.95)", "rgba(251,191,36,0.38)");
+      const moonTex = makeMoonTexture();
 
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(0x0b0718);
@@ -176,6 +205,69 @@
       const domeGeo = new THREE.SphereGeometry(DOME_RADIUS + 0.5, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2);
       const domeMat = new THREE.LineBasicMaterial({ color: SEASONS[0].rib, transparent: true, opacity: 0.22 });
       scene.add(new THREE.LineSegments(new THREE.WireframeGeometry(domeGeo), domeMat));
+
+      // Sol con núcleo, halo y corona suave
+      const sunGroup = new THREE.Group();
+      const sunCoreMat = new THREE.MeshBasicMaterial({ color: 0xfffbeb, transparent: true, opacity: 1, fog: false });
+      const sunCore = new THREE.Mesh(new THREE.SphereGeometry(5.2, 24, 24), sunCoreMat);
+      const sunHaloMat = new THREE.SpriteMaterial({ map: sunHaloTex, color: 0xfde68a, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+      const sunHalo = new THREE.Sprite(sunHaloMat);
+      sunHalo.scale.set(28, 28, 1);
+      const sunRingMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.35, side: THREE.DoubleSide, fog: false });
+      const sunRing = new THREE.Mesh(new THREE.RingGeometry(6.6, 7.3, 40), sunRingMat);
+      sunGroup.add(sunCore, sunHalo, sunRing);
+      scene.add(sunGroup);
+
+      // Luna con textura de cráteres y halo plateado
+      const moonGroup = new THREE.Group();
+      const moonMat = new THREE.MeshStandardMaterial({
+        map: moonTex,
+        color: 0xeef4ff,
+        emissive: 0x93c5fd,
+        emissiveIntensity: 0.45,
+        roughness: 0.88,
+        metalness: 0.04,
+        fog: false
+      });
+      const moonMesh = new THREE.Mesh(new THREE.SphereGeometry(4.6, 28, 28), moonMat);
+      const moonHaloMat = new THREE.SpriteMaterial({ map: glowTex, color: 0xdbeafe, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+      const moonHalo = new THREE.Sprite(moonHaloMat);
+      moonHalo.scale.set(22, 22, 1);
+      moonGroup.add(moonMesh, moonHalo);
+      scene.add(moonGroup);
+
+      // Nubes móviles (visibles de día y de noche con iluminación adaptativa)
+      const clouds = [];
+      const cloudDefs = [
+        { angle: 0.2, radius: 74, y: 24, scale: 1.15, speed: 0.016, puffs: [[0,0,0,3.4],[3.1,-0.3,0.4,2.6],[-3.0,-0.4,-0.3,2.5],[1.3,1.4,-0.2,2.4]] },
+        { angle: 1.15, radius: 82, y: 29, scale: 1.35, speed: 0.012, puffs: [[0,0,0,3.8],[3.6,-0.5,0,2.8],[-3.5,-0.3,0.3,2.7],[0.8,1.8,0.2,2.5]] },
+        { angle: 2.1, radius: 78, y: 21, scale: 1.0, speed: 0.019, puffs: [[0,0,0,3.1],[2.7,-0.2,0.2,2.2],[-2.6,-0.3,-0.2,2.1]] },
+        { angle: 3.1, radius: 86, y: 32, scale: 1.45, speed: 0.011, puffs: [[0,0,0,4.0],[3.8,-0.4,0.2,3.0],[-3.7,-0.4,-0.2,2.9],[-1.2,1.6,0,2.6],[1.7,1.4,0.1,2.4]] },
+        { angle: 4.05, radius: 76, y: 25, scale: 1.1, speed: 0.015, puffs: [[0,0,0,3.3],[3.0,-0.3,-0.2,2.4],[-2.9,-0.2,0.3,2.3]] },
+        { angle: 5.15, radius: 84, y: 28, scale: 1.28, speed: 0.013, puffs: [[0,0,0,3.6],[3.4,-0.4,0,2.7],[-3.2,-0.3,0.2,2.5],[1.1,1.5,0,2.3]] }
+      ];
+
+      for (const def of cloudDefs) {
+        const cg = new THREE.Group();
+        const cMat = new THREE.MeshStandardMaterial({
+          color: SEASONS[0].cloudDay,
+          emissive: 0x1e293b,
+          emissiveIntensity: 0.08,
+          roughness: 0.96,
+          metalness: 0.0,
+          transparent: true,
+          opacity: 0.9
+        });
+        for (const [px0, py0, pz0, r0] of def.puffs) {
+          const puff = new THREE.Mesh(new THREE.SphereGeometry(r0, 14, 12), cMat);
+          puff.position.set(px0, py0, pz0);
+          puff.scale.set(1.18, 0.72, 0.92);
+          cg.add(puff);
+        }
+        cg.scale.setScalar(def.scale);
+        scene.add(cg);
+        clouds.push({ g: cg, mat: cMat, angle: def.angle, radius: def.radius, y: def.y, speed: def.speed });
+      }
 
       // Estrellas de fondo
       const starGeo = new THREE.BufferGeometry(), sArr = new Float32Array(900 * 3);
@@ -256,6 +348,7 @@
         const r = document.documentElement.style;
         r.setProperty("--accent", s.accent); r.setProperty("--accent-2", s.accent2); r.setProperty("--panel", s.panel); r.setProperty("--border", s.border);
         terrainMat.color.setHex(s.grass); domeMat.color.setHex(s.rib);
+        moonHaloMat.color.setHex(s.moonGlow);
       }
 
       function openStar(idx) {
@@ -351,6 +444,50 @@
         scene.background.copy(skyColor); scene.fog.color.copy(skyColor);
         sunLight.intensity = 0.28 + dayFactor * 1.35; ambientLight.intensity = 0.35 + dayFactor * 0.45;
         starMat.opacity = Math.max(0.08, 1 - dayFactor * 0.92);
+
+        // Arco del sol (día) y de la luna (noche)
+        const sunProg = Math.min(1, Math.max(0, cPos / DAY_DURATION));
+        const sunAngle = (sunProg - 0.5) * Math.PI * 1.15;
+        const orbR = 96;
+        const sunPos = new THREE.Vector3(Math.sin(sunAngle) * orbR, Math.max(-12, Math.cos(sunAngle) * orbR - 14), -34);
+        sunGroup.position.copy(sunPos);
+        sunGroup.lookAt(0, 0, 0);
+        sunRing.rotation.z = worldTime * 0.15;
+        sunGroup.visible = dayFactor > 0.04;
+        sunCoreMat.opacity = Math.min(1, dayFactor * 1.2);
+        sunHaloMat.opacity = dayFactor * 0.85;
+        sunRingMat.opacity = dayFactor * 0.35;
+        sunLight.position.copy(sunPos).multiplyScalar(0.45);
+
+        const nightPosSec = cPos >= DAY_DURATION ? cPos - DAY_DURATION : 0;
+        const moonProg = Math.min(1, Math.max(0, nightPosSec / (CYCLE_DURATION - DAY_DURATION)));
+        const moonAngle = (moonProg - 0.5) * Math.PI * 1.1;
+        const moonPos = new THREE.Vector3(-Math.sin(moonAngle) * orbR, Math.max(10, Math.cos(moonAngle) * orbR - 8), -28);
+        moonGroup.position.copy(moonPos);
+        moonGroup.lookAt(0, 0, 0);
+        moonMesh.rotation.y += 0.0012;
+        const nightFactor = 1 - dayFactor;
+        moonGroup.visible = nightFactor > 0.06;
+        moonMat.emissiveIntensity = nightFactor * 0.52;
+        moonHaloMat.opacity = nightFactor * 0.65;
+
+        // Nubes móviles (día y noche)
+        const cloudDayCol = new THREE.Color(season.cloudDay);
+        const cloudNightCol = new THREE.Color(season.cloudNight);
+        const cloudCol = cloudNightCol.clone().lerp(cloudDayCol, dayFactor);
+        for (const c of clouds) {
+          c.angle += c.speed * dt;
+          c.g.position.set(
+            Math.cos(c.angle) * c.radius,
+            c.y + Math.sin(worldTime * 0.35 + c.angle * 2) * 0.7,
+            Math.sin(c.angle) * c.radius
+          );
+          c.g.rotation.y = -c.angle + Math.PI / 2;
+          c.mat.color.copy(cloudCol);
+          c.mat.emissive.setHex(season.moonGlow);
+          c.mat.emissiveIntensity = nightFactor * 0.16;
+          c.mat.opacity = 0.68 + dayFactor * 0.24;
+        }
 
         seasonBadge.textContent = season.name; phaseBadge.textContent = dayNow ? "Día" : "Noche";
         timerBadge.textContent = formatMMSS(dayNow ? DAY_DURATION - cPos : CYCLE_DURATION - cPos);
