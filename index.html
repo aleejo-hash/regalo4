@@ -165,6 +165,22 @@
         return new THREE.CanvasTexture(c);
       }
 
+      function makeFireflyTexture() {
+        const c = document.createElement("canvas");
+        c.width = 64; c.height = 64;
+        const g = c.getContext("2d");
+        const grad = g.createRadialGradient(32, 32, 0.5, 32, 32, 30);
+        grad.addColorStop(0.0, "rgba(255, 255, 235, 1)");
+        grad.addColorStop(0.22, "rgba(187, 247, 208, 0.92)");
+        grad.addColorStop(0.55, "rgba(74, 222, 128, 0.34)");
+        grad.addColorStop(1.0, "rgba(34, 197, 94, 0)");
+        g.fillStyle = grad;
+        g.fillRect(0, 0, 64, 64);
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
       function makeLeafTexture() {
         const c = document.createElement("canvas");
         c.width = 128; c.height = 128;
@@ -192,7 +208,6 @@
         g.strokeStyle = "rgba(255,255,255,0.85)";
         g.stroke();
 
-        // Nervadura central y laterales
         g.lineWidth = 2.4;
         g.strokeStyle = "rgba(255,255,255,0.75)";
         g.beginPath();
@@ -226,6 +241,7 @@
       }
 
       const glowTex = makeGlowTexture("rgba(255,255,255,1)", "rgba(253,230,138,0.45)");
+      const fireflyTex = makeFireflyTexture();
       const sunHaloTex = makeGlowTexture("rgba(255,248,220,0.95)", "rgba(251,191,36,0.38)");
       const moonTex = makeMoonTexture();
       const leafTex = makeLeafTexture();
@@ -394,14 +410,15 @@
       const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3d28, roughness: 0.96 });
       const canopyMatA = new THREE.MeshStandardMaterial({ color: SEASONS[0].foliageA, roughness: 0.86 });
       const canopyMatB = new THREE.MeshStandardMaterial({ color: SEASONS[0].foliageB, roughness: 0.84 });
-      const bushMat = new THREE.MeshStandardMaterial({ color: SEASONS[0].bush, roughness: 0.9 });
+      const bushMat = new THREE.MeshStandardMaterial({ color: SEASONS[0].bush, emissive: 0x22c55e, emissiveIntensity: 0, roughness: 0.9 });
 
+      // Árbol que estaba sobre el río movido a zona seca y abierta junto al borde del domo
       const TREE_SPECS = [
         { x: -24, z: 14, scale: 1.35, style: "tiered" },
         { x: 22, z: -16, scale: 1.45, style: "broad" },
         { x: -28, z: -22, scale: 1.25, style: "pine" },
         { x: 26, z: 18, scale: 1.38, style: "tiered" },
-        { x: 4, z: -27, scale: 1.5, style: "broad" },
+        { x: -18, z: -38, scale: 1.32, style: "broad" },
         { x: -6, z: 28, scale: 1.22, style: "pine" },
         { x: 34, z: -2, scale: 1.32, style: "broad" },
         { x: -35, z: 4, scale: 1.4, style: "tiered" },
@@ -460,8 +477,9 @@
       }
       TREE_SPECS.forEach(buildUniqueTree);
 
-      // Arbustos de distintos tamaños (sin colisión)
+      // Arbustos de distintos tamaños (sin colisión) + centros para luciérnagas e iluminación nocturna
       const bushGroup = new THREE.Group();
+      const BUSH_SPOTS = [];
       for (let i = 0; i < 42; i++) {
         const ang = rng() * Math.PI * 2;
         const rad = 5 + rng() * (DOME_RADIUS - 9);
@@ -471,8 +489,9 @@
         if (TREE_COLLIDERS.some(t => Math.hypot(bx - t.x, bz - t.z) < t.radius + 1.8)) continue;
 
         const size = 0.55 + rng() * 1.15;
+        const by = getLandHeight(bx, bz);
         const cluster = new THREE.Group();
-        cluster.position.set(bx, getLandHeight(bx, bz) - 0.12, bz);
+        cluster.position.set(bx, by - 0.12, bz);
         const lobes = 2 + Math.floor(rng() * 2);
         for (let l = 0; l < lobes; l++) {
           const m = new THREE.Mesh(new THREE.DodecahedronGeometry(size * (l === 0 ? 1 : 0.68), 0), bushMat);
@@ -481,8 +500,57 @@
           cluster.add(m);
         }
         bushGroup.add(cluster);
+        BUSH_SPOTS.push({ x: bx, y: by + size * 0.55, z: bz, size });
       }
       scene.add(bushGroup);
+
+      // Iluminación dinámica verde muy tenue solo de noche en los arbustos
+      const bushLights = [];
+      for (let i = 0; i < Math.min(6, BUSH_SPOTS.length); i++) {
+        const spot = BUSH_SPOTS[Math.floor((i / 6) * BUSH_SPOTS.length)];
+        const light = new THREE.PointLight(0x4ade80, 0, 7.5, 1.8);
+        light.position.set(spot.x, spot.y + 0.35, spot.z);
+        scene.add(light);
+        bushLights.push({ light, phase: i * 1.35 });
+      }
+
+      // Luciérnagas pequeñas y parpadeantes dentro/alrededor de los arbustos (solo de noche)
+      const FIREFLIES_PER_BUSH = 4;
+      const FIREFLY_COUNT = Math.max(1, BUSH_SPOTS.length * FIREFLIES_PER_BUSH);
+      const fireflyPositions = new Float32Array(FIREFLY_COUNT * 3);
+      const fireflyMeta = [];
+      let fIdx = 0;
+      for (const spot of BUSH_SPOTS) {
+        for (let k = 0; k < FIREFLIES_PER_BUSH; k++) {
+          const angle = rng() * Math.PI * 2;
+          const dist = (0.2 + rng() * 0.95) * spot.size;
+          const yOff = (rng() - 0.25) * spot.size * 1.25;
+          fireflyPositions[fIdx * 3] = spot.x + Math.cos(angle) * dist;
+          fireflyPositions[fIdx * 3 + 1] = spot.y + yOff;
+          fireflyPositions[fIdx * 3 + 2] = spot.z + Math.sin(angle) * dist;
+          fireflyMeta.push({
+            baseX: spot.x, baseY: spot.y, baseZ: spot.z,
+            radius: dist, angle, yOff,
+            speed: 0.7 + rng() * 1.1,
+            blinkSpeed: 2.2 + rng() * 3.4,
+            phase: rng() * Math.PI * 2
+          });
+          fIdx++;
+        }
+      }
+      const fireflyGeo = new THREE.BufferGeometry();
+      fireflyGeo.setAttribute("position", new THREE.BufferAttribute(fireflyPositions, 3));
+      const fireflyMat = new THREE.PointsMaterial({
+        map: fireflyTex,
+        color: 0xa7f3d0,
+        size: 0.52,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+      const fireflyPoints = new THREE.Points(fireflyGeo, fireflyMat);
+      scene.add(fireflyPoints);
 
       // Flores (sin colisión)
       const FLOWER_COUNT = 240;
@@ -527,9 +595,7 @@
         leafColors[i * 3 + 1] = tmpLeafCol.g;
         leafColors[i * 3 + 2] = tmpLeafCol.b;
         leafMeta.push({
-          angle,
-          radius,
-          y,
+          angle, radius, y,
           orbitSpeed: 0.08 + rng() * 0.14,
           fallSpeed: 0.65 + rng() * 0.85,
           phase: rng() * Math.PI * 2
@@ -539,13 +605,7 @@
       leafGeo.setAttribute("position", new THREE.BufferAttribute(leafPositions, 3));
       leafGeo.setAttribute("color", new THREE.BufferAttribute(leafColors, 3));
       const leafMat = new THREE.PointsMaterial({
-        map: leafTex,
-        size: 1.45,
-        vertexColors: true,
-        transparent: true,
-        opacity: 0.88,
-        depthWrite: false,
-        alphaTest: 0.08
+        map: leafTex, size: 1.45, vertexColors: true, transparent: true, opacity: 0.88, depthWrite: false, alphaTest: 0.08
       });
       const leafPoints = new THREE.Points(leafGeo, leafMat);
       scene.add(leafPoints);
@@ -813,6 +873,26 @@
         const dayFactor = smoothstep(-0.18, 0.32, sunElev);
         const sunsetFactor = Math.max(0, 1 - Math.abs(sunElev) / 0.36) * smoothstep(-0.32, -0.02, sunElev);
         const nightFactor = 1 - dayFactor;
+
+        // Luciérnagas e iluminación verde tenue solo de noche en los arbustos
+        bushMat.emissiveIntensity = nightFactor * 0.22;
+        fireflyMat.opacity = nightFactor * (0.55 + Math.sin(worldTime * 2.4) * 0.22);
+        fireflyPoints.visible = nightFactor > 0.04;
+        if (fireflyPoints.visible) {
+          const fPos = fireflyGeo.attributes.position;
+          for (let i = 0; i < FIREFLY_COUNT; i++) {
+            const m = fireflyMeta[i];
+            const ang = m.angle + worldTime * m.speed;
+            const pulse = 0.5 + 0.5 * Math.sin(worldTime * m.blinkSpeed + m.phase);
+            const r = m.radius * (0.75 + pulse * 0.35);
+            fPos.setXYZ(i, m.baseX + Math.cos(ang) * r, m.baseY + m.yOff + Math.sin(worldTime * 1.9 + m.phase) * 0.35, m.baseZ + Math.sin(ang) * r);
+          }
+          fPos.needsUpdate = true;
+        }
+        for (const bl of bushLights) {
+          const flicker = 0.65 + 0.35 * Math.sin(worldTime * 2.1 + bl.phase);
+          bl.light.intensity = nightFactor * 0.95 * flicker;
+        }
 
         tmpNightColor.setHex(season.skyNight); tmpDayColor.setHex(season.skyDay); tmpSunsetColor.setHex(season.skySunset);
         tmpSkyColor.copy(tmpNightColor).lerp(tmpDayColor, dayFactor).lerp(tmpSunsetColor, sunsetFactor * 0.62);
