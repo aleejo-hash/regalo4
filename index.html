@@ -503,12 +503,11 @@
       });
       let npcAnimProgress = 0; // 0 = oculto, 1 = constelación completa
       let npcAnimDir = 0;      // 1 = apareciendo, -1 = desapareciendo, 0 = quieto
-      let focusNpcAnim = false;
+      let focusNpcSpawn = false;
       const npcWorldCenter = new THREE.Vector3();
 
       function buildConstellationNpc(seatY) {
         npcGroup = new THREE.Group();
-        // Apoyado directo en la superficie superior del asiento (seatY + 0.055)
         npcGroup.position.set(0.28, seatY - 0.04, -0.02);
         npcGroup.visible = false;
 
@@ -828,6 +827,50 @@
         } catch (_) {}
       }
 
+      function playCrystalSound(mode) {
+        if (!soundOn) return;
+        try {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+          const now = audioCtx.currentTime;
+          const notes = mode === "spawn"
+            ? [587.33, 880.0, 1174.66, 1567.98, 2093.0]
+            : [1567.98, 1174.66, 880.0, 587.33];
+
+          notes.forEach((freq, idx) => {
+            const t = now + idx * (mode === "spawn" ? 0.14 : 0.075);
+            const dur = mode === "spawn" ? 1.35 : 0.7;
+
+            const osc = audioCtx.createOscillator();
+            const overtone = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            const overGain = audioCtx.createGain();
+
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(freq, t);
+            overtone.type = "triangle";
+            overtone.frequency.setValueAtTime(freq * 2.0, t);
+
+            const peak = mode === "spawn" ? 0.045 : 0.032;
+            gain.gain.setValueAtTime(0.0001, t);
+            gain.gain.exponentialRampToValueAtTime(peak, t + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+            overGain.gain.setValueAtTime(0.0001, t);
+            overGain.gain.exponentialRampToValueAtTime(peak * 0.35, t + 0.015);
+            overGain.gain.exponentialRampToValueAtTime(0.0001, t + dur * 0.55);
+
+            osc.connect(gain);
+            overtone.connect(overGain);
+            gain.connect(audioCtx.destination);
+            overGain.connect(audioCtx.destination);
+
+            osc.start(t); overtone.start(t);
+            osc.stop(t + dur + 0.05); overtone.stop(t + dur + 0.05);
+          });
+        } catch (_) {}
+      }
+
       function wrapAngle(a) { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; }
       function aimAtWorldPos(pos) { const dx = pos.x - camera.position.x, dy = pos.y - camera.position.y, dz = pos.z - camera.position.z; targetYaw = Math.atan2(dx, dz); targetPitch = Math.atan2(dy, Math.max(0.001, Math.hypot(dx, dz))); }
 
@@ -863,34 +906,31 @@
         seatedOnSwing = true; swingReturnTime = 0; swingSitBtn.style.display = "none"; swingLeaveBtn.style.display = "inline-flex";
         cancelOtherZoomsForNpc();
         npcAnimDir = 1;
-        focusNpcAnim = true;
-        targetFov = 36;
+        focusNpcSpawn = true;
         if (npcGroup) npcGroup.visible = true;
-        chime(587.33, 0.5);
-        chime(783.99, 0.85);
+        playCrystalSound("spawn");
       }
       function leaveSwing() {
         seatedOnSwing = false; swingReturnTime = 0; swingSitBtn.style.display = "inline-flex"; swingLeaveBtn.style.display = "none";
         cancelOtherZoomsForNpc();
         npcAnimDir = -1;
-        focusNpcAnim = true;
-        targetFov = 36;
+        focusNpcSpawn = false;
+        targetFov = 65;
         px = ISLAND_CENTER.x + 2.8; pz = ISLAND_CENTER.z - 1.2;
-        chime(523.25, 0.35);
-        chime(392.0, 0.55);
+        playCrystalSound("despawn");
       }
 
       function updateConstellationNpc(dt) {
         if (!npcGroup || !npcStarPoints || !npcLineSegments) return;
         if (npcAnimDir !== 0) {
-          const speed = npcAnimDir === 1 ? 0.95 : 1.15;
+          const speed = npcAnimDir === 1 ? 0.38 : 1.15;
           npcAnimProgress += npcAnimDir * speed * dt;
           if (npcAnimProgress >= 1) {
             npcAnimProgress = 1; npcAnimDir = 0;
-            if (focusNpcAnim) { focusNpcAnim = false; targetFov = 65; if (started) starBar.classList.add("show"); }
+            if (focusNpcSpawn) { focusNpcSpawn = false; if (started) starBar.classList.add("show"); }
           } else if (npcAnimProgress <= 0) {
             npcAnimProgress = 0; npcAnimDir = 0; npcGroup.visible = false;
-            if (focusNpcAnim) { focusNpcAnim = false; targetFov = 65; if (started) starBar.classList.add("show"); }
+            if (started) starBar.classList.add("show");
           }
         }
         if (!npcGroup.visible) return;
@@ -936,21 +976,21 @@
       }
 
       function openStar(idx) {
-        if (focusNpcAnim) return;
+        if (focusNpcSpawn) return;
         followMeteor = false; followMeteorBtn.classList.remove("primary");
         selectedStar = (idx + SPECIAL_STARS.length) % SPECIAL_STARS.length; const s = SPECIAL_STARS[selectedStar];
         inspecting = true; targetFov = 32; aimAtWorldPos(specialStarMeshes[selectedStar].position);
         starTag.textContent = `${selectedStar + 1} / ${SPECIAL_STARS.length}`; starTitle.textContent = s.title; starMsg.textContent = s.msg;
         starCard.classList.add("show"); starBar.classList.remove("show"); chime(440 + (selectedStar % 6) * 70, 0.7);
       }
-      function closeStar() { inspecting = false; if (!followMeteor && !focusNpcAnim) targetFov = 65; starCard.classList.remove("show"); if (started && !focusNpcAnim) starBar.classList.add("show"); }
-      function triggerMeteorEvent() { if (focusNpcAnim) return; closeStar(); meteorState = "warning"; meteorTimer = 2.4; meteorAlert.classList.add("show"); }
+      function closeStar() { inspecting = false; if (!followMeteor) targetFov = 65; starCard.classList.remove("show"); if (started && !focusNpcSpawn) starBar.classList.add("show"); }
+      function triggerMeteorEvent() { if (focusNpcSpawn) return; closeStar(); meteorState = "warning"; meteorTimer = 2.4; meteorAlert.classList.add("show"); }
       function startMeteorFlight() {
         meteorAlert.classList.remove("show"); meteorState = "active"; meteorTimer = 6.4;
         mYaw = wrapAngle(yaw - 0.55); mPitch = 0.78; meteorGroup.visible = true;
         meteorBanner.textContent = `✦ ${METEOR_EVENTS[meteorMsgIdx++ % METEOR_EVENTS.length]}`; meteorBanner.classList.add("show");
         followMeteorBtn.style.display = "inline-flex";
-        if (!focusNpcAnim) { followMeteor = true; followMeteorBtn.classList.add("primary"); }
+        if (!focusNpcSpawn) { followMeteor = true; followMeteorBtn.classList.add("primary"); }
         chime(880, 1.1);
       }
       function formatMMSS(sec) { const s = Math.max(0, Math.ceil(sec)); return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`; }
@@ -998,7 +1038,7 @@
               trailSegs.forEach((seg, i) => { seg.rotation.z = worldTime * 4 + i; });
               if (meteorTimer <= 0) {
                 meteorState = "idle"; meteorGroup.visible = false; meteorBanner.classList.remove("show"); followMeteorBtn.style.display = "none";
-                if (followMeteor) { followMeteor = false; if (!focusNpcAnim) targetFov = 65; }
+                if (followMeteor) { followMeteor = false; targetFov = 65; }
                 meteorCooldown = 44 + Math.random() * 44;
               }
             }
@@ -1100,7 +1140,7 @@
         }
         camera.position.set(camX, camY, camZ);
 
-        if (focusNpcAnim && npcGroup) {
+        if (focusNpcSpawn && npcGroup) {
           npcWorldCenter.set(0, 0.36, 0.02);
           npcGroup.localToWorld(npcWorldCenter);
           aimAtWorldPos(npcWorldCenter);
@@ -1136,19 +1176,19 @@
       window.addEventListener("keyup", e => { keys[e.code] = false; if (e.key) keys[e.key.toLowerCase()] = false; });
 
       renderer.domElement.addEventListener("pointerdown", e => {
-        if (!started || inspecting || focusNpcAnim) return;
+        if (!started || inspecting || focusNpcSpawn) return;
         dragging = true; moved = false; lastX = e.clientX; lastY = e.clientY;
         if (followMeteor) { followMeteor = false; followMeteorBtn.classList.remove("primary"); targetYaw = yaw; targetPitch = pitch; }
       });
       window.addEventListener("pointermove", e => {
-        if (!dragging || inspecting || focusNpcAnim) return;
+        if (!dragging || inspecting || focusNpcSpawn) return;
         const dx = e.clientX - lastX, dy = e.clientY - lastY;
         if (Math.hypot(dx, dy) > 5) moved = true;
         lastX = e.clientX; lastY = e.clientY;
         targetYaw = wrapAngle(targetYaw - dx * 0.0055); targetPitch = Math.max(-0.35, Math.min(1.22, targetPitch + dy * 0.0045));
       });
       window.addEventListener("pointerup", e => {
-        if (!dragging) return; dragging = false; if (moved || inspecting || focusNpcAnim) return;
+        if (!dragging) return; dragging = false; if (moved || inspecting || focusNpcSpawn) return;
         const rect = renderer.domElement.getBoundingClientRect();
         pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1; pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
         raycaster.setFromCamera(pointerNDC, camera); const hits = raycaster.intersectObjects(pickableStars, false);
@@ -1158,8 +1198,8 @@
       swingSitBtn.addEventListener("click", enterSwing);
       swingLeaveBtn.addEventListener("click", leaveSwing);
       enterBtn.addEventListener("click", () => { started = true; intro.classList.add("gone"); joyWrap.classList.add("show"); starBar.classList.add("show"); chime(523.25, 0.7); });
-      followMeteorBtn.addEventListener("click", () => { if (meteorState !== "active" || focusNpcAnim) return; followMeteor = !followMeteor; targetFov = followMeteor ? 36 : 65; followMeteorBtn.classList.toggle("primary", followMeteor); });
-      viewStarBtn.addEventListener("click", () => { if (focusNpcAnim) return; let best = 0, dMin = Infinity; SPECIAL_STARS.forEach((s, i) => { const d = Math.hypot(wrapAngle(s.yaw - yaw), s.pitch - pitch); if (d < dMin) { dMin = d; best = i; } }); openStar(best); });
+      followMeteorBtn.addEventListener("click", () => { if (meteorState !== "active" || focusNpcSpawn) return; followMeteor = !followMeteor; targetFov = followMeteor ? 36 : 65; followMeteorBtn.classList.toggle("primary", followMeteor); });
+      viewStarBtn.addEventListener("click", () => { if (focusNpcSpawn) return; let best = 0, dMin = Infinity; SPECIAL_STARS.forEach((s, i) => { const d = Math.hypot(wrapAngle(s.yaw - yaw), s.pitch - pitch); if (d < dMin) { dMin = d; best = i; } }); openStar(best); });
       prevStarBtn.addEventListener("click", () => openStar(selectedStar - 1)); nextStarBtn.addEventListener("click", () => openStar(selectedStar + 1)); closeStarBtn.addEventListener("click", closeStar);
       soundBtn.addEventListener("click", () => { soundOn = !soundOn; soundBtn.textContent = soundOn ? "🔊" : "🔇"; if (soundOn) chime(659.25, 0.3); });
 
