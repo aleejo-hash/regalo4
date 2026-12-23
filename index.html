@@ -190,46 +190,106 @@
       scene.add(sunLight);
 
       // ============================================================
-      // TERRENO NIVELADO CON AGUJERO EXACTO PARA EL LAGO
-      // Nota: al rotar ShapeGeometry -90° en X, (shapeX, shapeY) -> (worldX, -worldZ)
+      // DEFINICIÓN ÚNICA DEL AGUA: LAGO + RÍO SERPENTEANTE
       // ============================================================
       const LAKE_CENTER = { x: -12, z: -8 };
-      const LAKE_RADIUS = 11.5;
+      const LAKE_RADIUS = 10.5;
+      const RIVER_HALF_WIDTH = 3.2;
 
-      function getZone(x, z) {
-        return Math.hypot(x - LAKE_CENTER.x, z - LAKE_CENTER.z) < LAKE_RADIUS ? "agua" : "tierra";
+      // Función de centro del río serpenteante en función de X (va desde el lago hasta el borde este del domo)
+      function riverCenterZ(x) {
+        return -8 + Math.sin((x + 6) * 0.13) * 7.5 + Math.cos((x + 12) * 0.07) * 3.0;
       }
 
-      // 1) Malla TIERRA plana con un agujero recortado del mismo tamaño del lago
-      const landShape = new THREE.Shape();
-      landShape.absarc(0, 0, DOME_RADIUS + 1.5, 0, Math.PI * 2, false);
+      function distToRiver(x, z) {
+        // El río nace dentro del lago (x >= -10) y llega hasta el borde del domo
+        if (x < -12) return Infinity;
+        return Math.abs(z - riverCenterZ(x));
+      }
 
-      const lakeHole = new THREE.Path();
-      lakeHole.absarc(LAKE_CENTER.x, -LAKE_CENTER.z, LAKE_RADIUS, 0, Math.PI * 2, true);
-      landShape.holes.push(lakeHole);
+      function distToWaterEdge(x, z) {
+        const dLake = Math.hypot(x - LAKE_CENTER.x, z - LAKE_CENTER.z) - LAKE_RADIUS;
+        const dRiver = distToRiver(x, z) - RIVER_HALF_WIDTH;
+        return Math.min(dLake, dRiver);
+      }
 
-      const landGeo = new THREE.ShapeGeometry(landShape, 96);
+      function getZone(x, z) {
+        return distToWaterEdge(x, z) < 0 ? "agua" : "tierra";
+      }
+
+      // Colinas suaves: siempre valen 0 exactamente en la orilla del agua
+      function getLandHeight(x, z) {
+        const dWater = distToWaterEdge(x, z);
+        if (dWater <= 0.1) return GROUND_Y;
+        const coastBlend = smoothstep(0.1, 7.5, dWater);
+        const distCenter = Math.hypot(x, z);
+        const hills =
+          Math.sin(x * 0.075) * Math.cos(z * 0.075) * 1.15 +
+          Math.sin(x * 0.13 + 1.1) * Math.sin(z * 0.11) * 0.55 +
+          Math.pow(Math.max(0, (distCenter - 28) / 20), 1.35) * 3.6;
+        return GROUND_Y + Math.max(0, hills + 0.35) * coastBlend;
+      }
+
+      // ============================================================
+      // 1) MALLA "agua": UN SOLO NIVEL PLANO (LAGO + RÍO) EN y = 0
+      // 2) MALLA "tierra": COLINAS PERFORADAS EN TODA LA ZONA DE AGUA
+      // ============================================================
+      const GRID_RES = 112;
+      const HALF = DOME_RADIUS + 1.5;
+      const landGeo = new THREE.PlaneGeometry(HALF * 2, HALF * 2, GRID_RES, GRID_RES);
       landGeo.rotateX(-Math.PI / 2);
+
+      // Ajustar altura de cada vértice de tierra (0 en la orilla, colinas afuera)
+      const lp = landGeo.attributes.position;
+      for (let i = 0; i < lp.count; i++) {
+        const vx = lp.getX(i), vz = lp.getZ(i);
+        lp.setY(i, getLandHeight(vx, vz));
+      }
+
+      // Perforar los triángulos de tierra que caigan dentro del lago, del río o fuera del domo
+      const oldIdx = landGeo.index.array;
+      const newLandIdx = [];
+      for (let i = 0; i < oldIdx.length; i += 3) {
+        const a = oldIdx[i], b = oldIdx[i + 1], c = oldIdx[i + 2];
+        const cx = (lp.getX(a) + lp.getX(b) + lp.getX(c)) / 3;
+        const cz = (lp.getZ(a) + lp.getZ(b) + lp.getZ(c)) / 3;
+        if (Math.hypot(cx, cz) > HALF) continue;
+        if (getZone(cx, cz) === "agua") continue; // Perforación real
+        newLandIdx.push(a, b, c);
+      }
+      landGeo.setIndex(newLandIdx);
+      landGeo.computeVertexNormals();
       const landMat = new THREE.MeshStandardMaterial({ color: SEASONS[0].grass, roughness: 0.92, side: THREE.DoubleSide });
       const landMesh = new THREE.Mesh(landGeo, landMat);
       landMesh.name = "tierra";
-      landMesh.position.y = GROUND_Y;
       scene.add(landMesh);
 
-      // 2) Malla AGUA exactamente del mismo tamaño y nivel, encajada en el agujero
-      const waterGeo = new THREE.CircleGeometry(LAKE_RADIUS, 64);
+      // Malla de AGUA: exactamente los triángulos complementarios (lago + río) en y = GROUND_Y
+      const waterGeo = new THREE.PlaneGeometry(HALF * 2, HALF * 2, GRID_RES, GRID_RES);
       waterGeo.rotateX(-Math.PI / 2);
+      const wp = waterGeo.attributes.position;
+      const newWaterIdx = [];
+      for (let i = 0; i < oldIdx.length; i += 3) {
+        const a = oldIdx[i], b = oldIdx[i + 1], c = oldIdx[i + 2];
+        const cx = (wp.getX(a) + wp.getX(b) + wp.getX(c)) / 3;
+        const cz = (wp.getZ(a) + wp.getZ(b) + wp.getZ(c)) / 3;
+        if (Math.hypot(cx, cz) > HALF) continue;
+        if (getZone(cx, cz) !== "agua") continue; // Solo dentro de la perforación
+        newWaterIdx.push(a, b, c);
+      }
+      waterGeo.setIndex(newWaterIdx);
+      waterGeo.computeVertexNormals();
       const waterMat = new THREE.MeshStandardMaterial({
         color: SEASONS[0].water,
         roughness: 0.14,
         metalness: 0.45,
         transparent: true,
-        opacity: 0.9,
+        opacity: 0.92,
         side: THREE.DoubleSide
       });
       const waterMesh = new THREE.Mesh(waterGeo, waterMat);
       waterMesh.name = "agua";
-      waterMesh.position.set(LAKE_CENTER.x, GROUND_Y, LAKE_CENTER.z);
+      waterMesh.position.y = GROUND_Y;
       scene.add(waterMesh);
 
       // Domo
@@ -321,10 +381,10 @@
       }
       meteorGroup.visible = false; scene.add(meteorGroup);
 
-      // Estado (inicia en "tierra" mirando hacia el lago)
+      // Estado (inicia en "tierra" mirando hacia el lago y el río)
       let started = false, worldTime = 50;
-      let px = 10, pz = 14;
-      let yaw = -0.68, pitch = 0.02, targetYaw = -0.68, targetPitch = 0.02;
+      let px = 8, pz = 15;
+      let yaw = -0.58, pitch = 0.02, targetYaw = -0.58, targetPitch = 0.02;
       let fov = 65, targetFov = 65, inspecting = false, selectedStar = 0, followMeteor = false;
       let joyActive = false, joyId = null, joyX = 0, joyY = 0;
       const keys = {};
@@ -366,11 +426,10 @@
         moonHaloMat.color.setHex(s.moonGlow);
       }
 
-      // Colisión sólida: dentro del domo y fuera del agua (margen de 1.1m en la orilla)
+      // Colisión sólida: dentro del domo y fuera de toda la zona de agua (lago + río)
       function canWalkTo(x, z) {
         if (Math.hypot(x, z) > DOME_RADIUS - 2.6) return false;
-        const distToLake = Math.hypot(x - LAKE_CENTER.x, z - LAKE_CENTER.z);
-        return distToLake >= LAKE_RADIUS + 1.1;
+        return distToWaterEdge(x, z) >= 0.9;
       }
 
       function openStar(idx) {
@@ -511,15 +570,15 @@
 
         fov += (targetFov - fov) * 0.09; camera.fov = fov; camera.updateProjectionMatrix();
 
-        const eyeY = GROUND_Y + 1.82;
-        camera.position.set(px, eyeY, pz);
+        const groundY = getLandHeight(px, pz);
+        camera.position.set(px, groundY + 1.82, pz);
 
         if (followMeteor && meteorState === "active") aimAtWorldPos(meteorGroup.position);
         if (inspecting) aimAtWorldPos(specialStarMeshes[selectedStar].position);
 
         yaw += wrapAngle(targetYaw - yaw) * 0.12;
         pitch += (targetPitch - pitch) * 0.12;
-        camera.lookAt(px + Math.cos(pitch) * Math.sin(yaw) * 10, eyeY + Math.sin(pitch) * 10, pz + Math.cos(pitch) * Math.cos(yaw) * 10);
+        camera.lookAt(px + Math.cos(pitch) * Math.sin(yaw) * 10, groundY + 1.82 + Math.sin(pitch) * 10, pz + Math.cos(pitch) * Math.cos(yaw) * 10);
 
         specialStarMeshes.forEach((g, i) => { g.rotation.y += 0.008; g.rotation.x = Math.sin(worldTime + i) * 0.25; });
         renderer.render(scene, camera);
