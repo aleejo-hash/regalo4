@@ -109,6 +109,7 @@
 
       const SEASON_DURATION = 120, DAY_DURATION = 60, CYCLE_DURATION = 120;
       const DOME_RADIUS = 48;
+      const GROUND_Y = 0;
 
       const SEASONS = [
         { name: "Primavera", accent: "#f472b6", accent2: "#fbcfe8", panel: "rgba(33,14,29,0.8)", border: "rgba(249,168,212,0.38)", grass: 0x4b8f56, water: 0x3fa7d6, rib: 0xffd6e7, skyNight: 0x0b0718, skyDay: 0x6ea8d6, skySunset: 0xf472b6, cloudDay: 0xfff5f9, cloudNight: 0x2a2342, cloudSunset: 0xfed7aa, moonGlow: 0xdbeafe },
@@ -189,61 +190,46 @@
       scene.add(sunLight);
 
       // ============================================================
-      // DIVISIÓN ESTRICTA DEL TERRENO: "agua" vs "tierra"
+      // TERRENO NIVELADO CON AGUJERO EXACTO PARA EL LAGO
+      // Nota: al rotar ShapeGeometry -90° en X, (shapeX, shapeY) -> (worldX, -worldZ)
       // ============================================================
-      const WATER_LEVEL = -0.35;
       const LAKE_CENTER = { x: -12, z: -8 };
       const LAKE_RADIUS = 11.5;
 
       function getZone(x, z) {
-        const distToLake = Math.hypot(x - LAKE_CENTER.x, z - LAKE_CENTER.z);
-        return distToLake < LAKE_RADIUS ? "agua" : "tierra";
+        return Math.hypot(x - LAKE_CENTER.x, z - LAKE_CENTER.z) < LAKE_RADIUS ? "agua" : "tierra";
       }
 
-      function getLandHeight(x, z) {
-        const distFromCenter = Math.hypot(x, z);
-        // Colinas suaves e irregulares en tierra
-        const hills =
-          Math.sin(x * 0.07) * Math.cos(z * 0.07) * 0.75 +
-          Math.sin(x * 0.14 + 1.2) * Math.sin(z * 0.12) * 0.35 +
-          Math.pow(Math.max(0, (distFromCenter - 26) / 22), 1.4) * 3.8;
+      // 1) Malla TIERRA plana con un agujero recortado del mismo tamaño del lago
+      const landShape = new THREE.Shape();
+      landShape.absarc(0, 0, DOME_RADIUS + 1.5, 0, Math.PI * 2, false);
 
-        // Excavación suave únicamente en la cuenca del lago
-        const distToLake = Math.hypot(x - LAKE_CENTER.x, z - LAKE_CENTER.z);
-        const shoreBlend = smoothstep(LAKE_RADIUS - 3.5, LAKE_RADIUS + 3.2, distToLake);
-        const lakeBedDepth = -1.9;
+      const lakeHole = new THREE.Path();
+      lakeHole.absarc(LAKE_CENTER.x, -LAKE_CENTER.z, LAKE_RADIUS, 0, Math.PI * 2, true);
+      landShape.holes.push(lakeHole);
 
-        return lakeBedDepth * (1 - shoreBlend) + (hills + 0.15) * shoreBlend;
-      }
-
-      // 1) Malla TIERRA (colinas + cuenca del lago)
-      const landGeo = new THREE.CircleGeometry(DOME_RADIUS + 1.5, 112);
+      const landGeo = new THREE.ShapeGeometry(landShape, 96);
       landGeo.rotateX(-Math.PI / 2);
-      const lPos = landGeo.attributes.position;
-      for (let i = 0; i < lPos.count; i++) {
-        const vx = lPos.getX(i);
-        const vz = lPos.getZ(i);
-        lPos.setY(i, getLandHeight(vx, vz));
-      }
-      landGeo.computeVertexNormals();
-      const landMat = new THREE.MeshStandardMaterial({ color: SEASONS[0].grass, roughness: 0.92 });
+      const landMat = new THREE.MeshStandardMaterial({ color: SEASONS[0].grass, roughness: 0.92, side: THREE.DoubleSide });
       const landMesh = new THREE.Mesh(landGeo, landMat);
       landMesh.name = "tierra";
+      landMesh.position.y = GROUND_Y;
       scene.add(landMesh);
 
-      // 2) Malla AGUA (únicamente el disco del lago, separada de tierra)
-      const waterGeo = new THREE.CircleGeometry(LAKE_RADIUS + 1.2, 64);
+      // 2) Malla AGUA exactamente del mismo tamaño y nivel, encajada en el agujero
+      const waterGeo = new THREE.CircleGeometry(LAKE_RADIUS, 64);
       waterGeo.rotateX(-Math.PI / 2);
       const waterMat = new THREE.MeshStandardMaterial({
         color: SEASONS[0].water,
         roughness: 0.14,
         metalness: 0.45,
         transparent: true,
-        opacity: 0.86
+        opacity: 0.9,
+        side: THREE.DoubleSide
       });
       const waterMesh = new THREE.Mesh(waterGeo, waterMat);
       waterMesh.name = "agua";
-      waterMesh.position.set(LAKE_CENTER.x, WATER_LEVEL, LAKE_CENTER.z);
+      waterMesh.position.set(LAKE_CENTER.x, GROUND_Y, LAKE_CENTER.z);
       scene.add(waterMesh);
 
       // Domo
@@ -335,10 +321,10 @@
       }
       meteorGroup.visible = false; scene.add(meteorGroup);
 
-      // Estado (inicia en zona de "tierra" mirando hacia el lago)
+      // Estado (inicia en "tierra" mirando hacia el lago)
       let started = false, worldTime = 50;
-      let px = 12, pz = 16;
-      let yaw = -0.68, pitch = 0.08, targetYaw = -0.68, targetPitch = 0.08;
+      let px = 10, pz = 14;
+      let yaw = -0.68, pitch = 0.02, targetYaw = -0.68, targetPitch = 0.02;
       let fov = 65, targetFov = 65, inspecting = false, selectedStar = 0, followMeteor = false;
       let joyActive = false, joyId = null, joyX = 0, joyY = 0;
       const keys = {};
@@ -380,9 +366,11 @@
         moonHaloMat.color.setHex(s.moonGlow);
       }
 
+      // Colisión sólida: dentro del domo y fuera del agua (margen de 1.1m en la orilla)
       function canWalkTo(x, z) {
         if (Math.hypot(x, z) > DOME_RADIUS - 2.6) return false;
-        return getZone(x, z) === "tierra";
+        const distToLake = Math.hypot(x - LAKE_CENTER.x, z - LAKE_CENTER.z);
+        return distToLake >= LAKE_RADIUS + 1.1;
       }
 
       function openStar(idx) {
@@ -504,9 +492,6 @@
         moonGroup.position.copy(moonPos); moonGroup.lookAt(0, 0, 0); moonMesh.rotation.y += 0.0012;
         moonGroup.visible = moonVis > 0.02; moonMat.emissiveIntensity = moonVis * 0.52; moonHaloMat.opacity = moonVis * 0.65;
 
-        // Suave vaivén solo en la malla "agua"
-        waterMesh.position.y = WATER_LEVEL + Math.sin(worldTime * 1.4) * 0.04;
-
         tmpCloudDay.setHex(season.cloudDay); tmpCloudNight.setHex(season.cloudNight); tmpCloudSunset.setHex(season.cloudSunset);
         tmpCloudCol.copy(tmpCloudNight).lerp(tmpCloudDay, dayFactor).lerp(tmpCloudSunset, sunsetFactor * 0.65);
         for (const c of clouds) {
@@ -526,15 +511,15 @@
 
         fov += (targetFov - fov) * 0.09; camera.fov = fov; camera.updateProjectionMatrix();
 
-        const groundY = getLandHeight(px, pz);
-        camera.position.set(px, groundY + 1.82, pz);
+        const eyeY = GROUND_Y + 1.82;
+        camera.position.set(px, eyeY, pz);
 
         if (followMeteor && meteorState === "active") aimAtWorldPos(meteorGroup.position);
         if (inspecting) aimAtWorldPos(specialStarMeshes[selectedStar].position);
 
         yaw += wrapAngle(targetYaw - yaw) * 0.12;
         pitch += (targetPitch - pitch) * 0.12;
-        camera.lookAt(px + Math.cos(pitch) * Math.sin(yaw) * 10, groundY + 1.82 + Math.sin(pitch) * 10, pz + Math.cos(pitch) * Math.cos(yaw) * 10);
+        camera.lookAt(px + Math.cos(pitch) * Math.sin(yaw) * 10, eyeY + Math.sin(pitch) * 10, pz + Math.cos(pitch) * Math.cos(yaw) * 10);
 
         specialStarMeshes.forEach((g, i) => { g.rotation.y += 0.008; g.rotation.x = Math.sin(worldTime + i) * 0.25; });
         renderer.render(scene, camera);
